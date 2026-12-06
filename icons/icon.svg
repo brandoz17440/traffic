@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#15181b"/>
+  <rect x="0" y="448" width="512" height="64" fill="#15181b"/>
+  <g>
+    <rect x="106" y="86" width="300" height="300" rx="26" transform="rotate(45 256 236)" fill="#111"/>
+    <rect x="124" y="104" width="264" height="264" rx="18" transform="rotate(45 256 236)" fill="#ffd100"/>
+    <path d="M256 120 L256 352" stroke="#111" stroke-width="20" stroke-dasharray="34 26"/>
+    <path d="M190 352 L228 120 M322 352 L284 120" stroke="#111" stroke-width="16"/>
+  </g>
+  <g>
+    <clipPath id="c"><rect x="0" y="436" width="512" height="76"/></clipPath>
+    <g clip-path="url(#c)">
+      <rect x="-40" y="436" width="600" height="76" fill="#ffd100"/>
+      <g fill="#111">
+        <path d="M-40 512 L36 436 L76 436 L0 512z"/><path d="M40 512 L116 436 L156 436 L80 512z"/>
+        <path d="M120 512 L196 436 L236 436 L160 512z"/><path d="M200 512 L276 436 L316 436 L240 512z"/>
+        <path d="M280 512 L356 436 L396 436 L320 512z"/><path d="M360 512 L436 436 L476 436 L400 512z"/>
+        <path d="M440 512 L516 436 L556 436 L480 512z"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Officer Traffic Assist</title>
+<meta name="description" content="Unofficial WA road policing field reference: offences, sections, penalties and powers.">
+<meta name="theme-color" content="#15181b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Traffic Assist">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <button class="back" aria-label="Back"></button>
+    <a class="brand" href="#/"><span><b>Traffic Assist</b><small>Officer · WA road policing</small></span></a>
+    <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark"></button>
+    <button class="icon-btn" id="aboutBtn" aria-label="About and sources"></button>
+  </div>
+  <div class="lane"></div>
+  <div class="chev"></div>
+</header>
+<main id="view" tabindex="-1"></main>
+<noscript><p style="padding:16px">This app needs JavaScript.</p></noscript>
+<script src="js/signs.js"></script>
+<script src="js/library.js"></script>
+<script src="js/workflows.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
