@@ -10,7 +10,7 @@
   const licence = {
     id: 'licence', title: 'Driver licence', sub: 'Unlicensed, suspended, disqualified, L and P rules, interstate', sign: 'licence',
     questions: [
-      { id: 'status', q: 'What is the driver’s authority to drive?', type: 'one', opts: [
+      { id: 'status', defs: ["adl", "extraordinary", "s49_3", "penaltyLaws"], q: 'What is the driver’s authority to drive?', type: 'one', opts: [
         ['valid', 'Current WA driver’s licence'],
         ['learner', 'WA learner’s permit'],
         ['interstate', 'Interstate Australian licence'],
@@ -25,34 +25,34 @@
         ['susp', 'Licence suspended (not fines)', 's 49(3)(c)'],
         ['fines', 'Suspended or disqualified for unpaid fines (FPINEA s 19/43)', 's 49(3)(d)']
       ] },
-      { id: 'classok', q: 'Does the licence or permit class cover this vehicle (including any trailer)?', help: 'Classes R, C, LR, MR, HR, HC, MC: see Licence classes tool.', type: 'one',
+      { id: 'classok', defs: ["classes"], q: 'Does the licence or permit class cover this vehicle (including any trailer)?', help: 'Classes R, C, LR, MR, HR, HC, MC: see Licence classes tool.', type: 'one',
         show: (a) => ['valid', 'learner', 'interstate', 'overseas', 'extra'].includes(a.status),
-        opts: [['yes', 'Yes'], ['no', 'No — wrong class']] },
-      { id: 'ptype', q: 'Licence type', type: 'one', show: (a) => a.status === 'valid',
-        opts: [['full', 'Full (not provisional)'], ['p1a', 'Red P — novice type 1A (held < 6 months)'], ['p', 'Green P — other provisional']] },
-      { id: 'night', q: 'Driving between midnight and 5 am?', type: 'one', show: (a) => a.ptype === 'p1a',
-        opts: [['no', 'No'], ['exempt', 'Yes — employment, or shortest route to/from work or schooling (r 10)'], ['yes', 'Yes — no exemption']] },
-      { id: 'pass', q: 'Carrying more than 1 passenger?', type: 'one', show: (a) => a.ptype === 'p1a',
-        opts: [['no', 'No'], ['exempt', 'Yes — experienced driver (4+ yrs) aboard, immediate family, or employer document (r 11)'], ['yes', 'Yes — no exemption']] },
-      { id: 'pplates', q: 'P plates displayed front and rear?', type: 'one', show: (a) => a.ptype === 'p1a' || a.ptype === 'p',
+        opts: [['yes', 'Yes'], ['no', 'No: wrong class']] },
+      { id: 'ptype', defs: ["provisional", "novice", "novice1a"], q: 'Licence type', type: 'one', show: (a) => a.status === 'valid',
+        opts: [['full', 'Full (not provisional)'], ['p1a', 'Red P: novice type 1A (held < 6 months)'], ['p', 'Green P: other provisional']] },
+      { id: 'night', defs: ["employment"], q: 'Driving between midnight and 5 am?', type: 'one', show: (a) => a.ptype === 'p1a',
+        opts: [['no', 'No'], ['exempt', 'Yes: employment, or shortest route to/from work or schooling (r 10)'], ['yes', 'Yes: no exemption']] },
+      { id: 'pass', defs: ["experienced", "family"], q: 'Carrying more than 1 passenger?', type: 'one', show: (a) => a.ptype === 'p1a',
+        opts: [['no', 'No'], ['exempt', 'Yes: experienced driver (4+ yrs) aboard, immediate family, or employer document (r 11)'], ['yes', 'Yes: no exemption']] },
+      { id: 'pplates', defs: ["provisional"], q: 'P plates displayed front and rear?', type: 'one', show: (a) => a.ptype === 'p1a' || a.ptype === 'p',
         opts: [['yes', 'Yes'], ['no', 'No']] },
       { id: 'pwrong', q: 'P plate displayed by a non-provisional driver?', type: 'one', show: (a) => a.ptype === 'full',
         opts: [['no', 'No'], ['yes', 'Yes']] },
-      { id: 'lacc', q: 'Accompanied by a qualified instructor beside them?', help: 'Licence held 4+ years (2+ years for a moped), or an approved youth course instructor (r 43).', type: 'one', show: (a) => a.status === 'learner',
+      { id: 'lacc', defs: ["instructorQual", "learnerDriver"], q: 'Accompanied by a qualified instructor beside them?', help: 'Licence held 4+ years (2+ years for a moped), or an approved youth course instructor (r 43).', type: 'one', show: (a) => a.status === 'learner',
         opts: [['yes', 'Yes'], ['no', 'No']] },
       { id: 'lplates', q: 'L plates displayed front and rear?', type: 'one', show: (a) => a.status === 'learner',
         opts: [['yes', 'Yes'], ['no', 'No']] },
       { id: 'lspeed', q: 'Learner exceeding 100 km/h?', type: 'one', show: (a) => a.status === 'learner',
         opts: [['no', 'No'], ['yes', 'Yes']] },
-      { id: 'cond', q: 'Is a licence condition being breached?', type: 'one', show: (a) => ['valid', 'interstate', 'overseas', 'extra'].includes(a.status),
-        opts: [['none', 'No'], ['sch7', 'Schedule 7 condition (A, B, E, N, S or Z)'], ['I', 'Condition I — no working alcohol interlock'], ['other', 'Another condition']] },
-      { id: 'resident', q: 'Has the driver usually lived in WA for more than 3 months?', type: 'one', show: (a) => a.status === 'interstate',
+      { id: 'cond', defs: ["sch7", "alcoholOffender"], q: 'Is a licence condition being breached?', type: 'one', show: (a) => ['valid', 'interstate', 'overseas', 'extra'].includes(a.status),
+        opts: [['none', 'No'], ['sch7', 'Schedule 7 condition (A, B, E, N, S or Z)'], ['I', 'Condition I: no working alcohol interlock'], ['other', 'Another condition']] },
+      { id: 'resident', defs: ["recog"], q: 'Has the driver usually lived in WA for more than 3 months?', type: 'one', show: (a) => a.status === 'interstate',
         opts: [['no', 'No'], ['yes', 'Yes'], ['defence', 'Yes, but holds a Defence Force member/family card (r 61(3A))']] },
       { id: 'carry', q: 'Carrying and produced the interstate licence?', type: 'one', show: (a) => a.status === 'interstate',
         opts: [['yes', 'Yes'], ['no', 'No']] },
-      { id: 'visa', q: 'Holds a permanent visa and has lived in WA more than 3 months since it was granted?', type: 'one', show: (a) => a.status === 'overseas',
+      { id: 'visa', defs: ["recog"], q: 'Holds a permanent visa and has lived in WA more than 3 months since it was granted?', type: 'one', show: (a) => a.status === 'overseas',
         opts: [['no', 'No'], ['yes', 'Yes']] },
-      { id: 'elbreach', q: 'Driving outside the time, purpose, area or conditions of the extraordinary licence?', type: 'one', show: (a) => a.status === 'extra',
+      { id: 'elbreach', defs: ["extraordinary"], q: 'Driving outside the time, purpose, area or conditions of the extraordinary licence?', type: 'one', show: (a) => a.status === 'extra',
         opts: [['no', 'No'], ['yes', 'Yes']] },
       { id: 'produce', q: 'Failed to produce licence or permit when directed?', type: 'one', show: (a) => ['valid', 'learner', 'extra'].includes(a.status),
         opts: [['no', 'No'], ['yes', 'Yes']] },
@@ -62,7 +62,7 @@
         show: (a) => ['never', 'expired', 'surr', 'refused', 'disq', 'ceased', 'susp', 'fines'].includes(a.status) || a.classok === 'no',
         opts: [['no', 'No / unknown'], ['yes', 'Yes']] },
       { id: 'prior', q: 'Prior conviction for the same offence?', type: 'one',
-        opts: [['0', 'None known'], ['1', 'Yes — one or more']] }
+        opts: [['0', 'None known'], ['1', 'Yes: one or more']] }
     ],
     assess(a) {
       const r = { off: [], pow: ['rtaa39', 'rtaa32', 'rtaa33'], info: [] };
@@ -119,27 +119,27 @@
   const vehicle = {
     id: 'vehicle', title: 'Vehicle licence & defects', sub: 'Unlicensed vehicle, interstate rego, defect notices, plates', sign: 'plate',
     questions: [
-      { id: 'rego', q: 'Vehicle licence (rego) status', type: 'one', opts: [
-        ['current', 'WA — current'],
-        ['exp15', 'WA — expired 15 days or less'],
-        ['expired', 'WA — expired more than 15 days'],
-        ['cancsusp', 'WA — cancelled or suspended'],
+      { id: 'rego', defs: ["owner", "responsible"], q: 'Vehicle licence (rego) status', type: 'one', opts: [
+        ['current', 'WA: current'],
+        ['exp15', 'WA: expired 15 days or less'],
+        ['expired', 'WA: expired more than 15 days'],
+        ['cancsusp', 'WA: cancelled or suspended'],
         ['never', 'Never licensed'],
-        ['permit', 'Unlicensed — on a s 13 permit or s 13(2) plates'],
+        ['permit', 'Unlicensed: on a s 13 permit or s 13(2) plates'],
         ['inter', 'Interstate registered']
       ] },
       { id: 'interStatus', q: 'Interstate registration status', help: 'Use the Rego Check Hub to open that state’s official check.', type: 'one', show: (a) => a.rego === 'inter',
         opts: [['current', 'Current'], ['expired', 'Expired or cancelled'], ['unknown', 'Not yet checked']] },
-      { id: 'resident', q: 'Is a responsible person (owner) ordinarily resident in WA?', type: 'one', show: (a) => a.rego === 'inter',
+      { id: 'resident', defs: ["responsible"], q: 'Is a responsible person (owner) ordinarily resident in WA?', type: 'one', show: (a) => a.rego === 'inter',
         opts: [['no', 'No'], ['yes', 'Yes']] },
       { id: 'permitOk', q: 'Being used within the permit or plate requirements?', type: 'one', show: (a) => a.rego === 'permit',
         opts: [['yes', 'Yes'], ['no', 'No']] },
-      { id: 'vtype', q: 'Vehicle type', type: 'one',
+      { id: 'vtype', defs: ["light", "heavy", "gvm"], q: 'Vehicle type', type: 'one',
         opts: [['light', 'Light vehicle (GVM 4.5 t or less)'], ['mc', 'Motorcycle'], ['heavy', 'Heavy vehicle (GVM over 4.5 t)']] },
       { id: 'mc2y', q: 'Has the motorcycle been unlicensed, unpermitted and unplated for the whole past 2 years?', type: 'one',
         show: (a) => a.vtype === 'mc' && ['expired', 'never', 'cancsusp'].includes(a.rego),
         opts: [['no', 'No / unknown'], ['yes', 'Yes']] },
-      { id: 'defect', q: 'Defects', type: 'many', opts: [
+      { id: 'defect', defs: ["defect"], q: 'Defects', type: 'many', opts: [
         ['found', 'Vehicle has a defect (fails a vehicle standard)'],
         ['dnDriven', 'Driven contrary to an existing defect notice'],
         ['dnRemoved', 'Defect sticker or notice removed or damaged'],
@@ -153,8 +153,8 @@
       ] },
       { id: 'radar', q: 'Radar detector fitted or in the vehicle?', type: 'one', opts: [['no', 'No'], ['yes', 'Yes']] },
       { id: 'transfer', q: 'Ownership change not notified?', type: 'many', opts: [
-        ['new', 'New owner — more than 14 days'],
-        ['old', 'Former owner — more than 7 days']
+        ['new', 'New owner: more than 14 days'],
+        ['old', 'Former owner: more than 7 days']
       ] },
       { id: 'prior', q: 'Prior conviction for the same offence?', type: 'one', opts: [['0', 'None known'], ['1', 'Yes']] }
     ],
@@ -201,15 +201,15 @@
   const drink = {
     id: 'drink', title: 'Drink & drug driving', sub: 'BAC bands, drugs, refusals, notices and arrest', sign: 'drink',
     questions: [
-      { id: 'who', q: 'Does s 64A(1) apply to the driver?', type: 'one', opts: [
-        ['no', 'No — standard driver'],
+      { id: 'who', defs: ["s64Aperson", "novice", "extraordinary", "recentDisq", "alcoholOffender"], q: 'Does s 64A(1) apply to the driver?', type: 'one', opts: [
+        ['no', 'No: standard driver'],
         ['novice', 'Novice driver (held a licence less than 2 years)'],
         ['extra', 'Extraordinary licence holder'],
         ['disq', 'Disqualified or cancelled for s 63/67/67AD(6), or 2nd s 64/64B(3)/67AD(4)'],
         ['recent', 'Recently disqualified driver (within 3 years)'],
         ['interlock', 'Alcohol offender (interlock scheme)']
       ] },
-      { id: 'veh', q: 'Is it a s 64A(4) vehicle?', type: 'one', opts: [
+      { id: 'veh', defs: ["s64Aveh"], q: 'Is it a s 64A(4) vehicle?', type: 'one', opts: [
         ['no', 'No'],
         ['bus', 'Seats more than 12 adults and carrying passengers'],
         ['hire', 'Carrying passengers for hire or reward'],
@@ -219,25 +219,25 @@
       { id: 'pbt', q: 'Preliminary breath test', type: 'one', opts: [
         ['nd', 'Not done'], ['done', 'Provided'], ['refused', 'Refused, failed or insufficient sample']
       ] },
-      { id: 'bac', q: 'Evidential breath or blood result (g/100 mL)', help: 'Leave blank if not analysed. Enter 0 for nil.', type: 'num', min: 0, max: 0.6, step: 0.001,
+      { id: 'bac', defs: ["bac"], q: 'Evidential breath or blood result (g/100 mL)', help: 'Leave blank if not analysed. Enter 0 for nil.', type: 'num', min: 0, max: 0.6, step: 0.001,
         show: (a) => a.evid !== 'refused' },
       { id: 'evid', q: 'Evidential breath, blood or accompany requirement (s 66)', type: 'one',
         opts: [['ok', 'Complied / not required'], ['refused', 'Refused or failed to comply']] },
       { id: 'injury', q: 'Was the person advised of a death or injury crash and the consequences of refusing (s 67(3)(b))?', type: 'one', show: (a) => a.evid === 'refused',
         opts: [['no', 'No'], ['yes', 'Yes']] },
-      { id: 'drug', q: 'Drug testing', type: 'one', opts: [
+      { id: 'drug', defs: ["pid", "sampleTaker"], q: 'Drug testing', type: 'one', opts: [
         ['nd', 'Not done'],
         ['neg', 'Negative'],
         ['pos', 'Prescribed illicit drug present (oral fluid or blood)'],
         ['refused', 'Refused oral fluid, blood or to accompany (s 66D/66E or 66B)']
       ] },
-      { id: 'impair', q: 'Drug impairment (s 66A)', type: 'one', opts: [
+      { id: 'impair', defs: ["assessment"], q: 'Drug impairment (s 66A)', type: 'one', opts: [
         ['nd', 'Not assessed'], ['imp', 'Assessment indicates impairment by drugs'], ['refused', 'Refused assessment or s 66B blood']
       ] },
       { id: 'dui', q: 'Incapable of proper control (s 63)?', type: 'one', opts: [
-        ['no', 'No'], ['alc', 'Yes — alcohol'], ['drug', 'Yes — drugs'], ['both', 'Yes — alcohol and drugs']
+        ['no', 'No'], ['alc', 'Yes: alcohol'], ['drug', 'Yes: drugs'], ['both', 'Yes: alcohol and drugs']
       ] },
-      { id: 'holiday', q: 'Holiday period (demerit doubling)?', help: 'RT(AD)R r 67: long weekends, Easter (5 days), Christmas (17 days from the last Friday before Christmas Day).', type: 'one',
+      { id: 'holiday', defs: ["holiday"], q: 'Holiday period (demerit doubling)?', help: 'RT(AD)R r 67: long weekends, Easter (5 days), Christmas (17 days from the last Friday before Christmas Day).', type: 'one',
         opts: [['no', 'No'], ['yes', 'Yes']] },
       { id: 'prior', q: 'Prior relevant convictions', type: 'one', opts: [['0', 'None known'], ['1', 'One'], ['2', 'Two or more']] }
     ],
@@ -307,18 +307,18 @@
   const crash = {
     id: 'crash', title: 'Dangerous driving & crashes', sub: 'Careless, dangerous, reckless, hoon, crash duties, impound', sign: 'crash',
     questions: [
-      { id: 'manner', q: 'Manner of driving', type: 'one', opts: [
-        ['none', 'Nothing noted'], ['careless', 'Careless — without due care and attention'], ['dangerous', 'Dangerous to the public or any person'], ['reckless', 'Reckless — wilful, inherently dangerous']
+      { id: 'manner', defs: ["recklessManner"], q: 'Manner of driving', type: 'one', opts: [
+        ['none', 'Nothing noted'], ['careless', 'Careless: without due care and attention'], ['dangerous', 'Dangerous to the public or any person'], ['reckless', 'Reckless: wilful, inherently dangerous']
       ] },
-      { id: 'speed', q: 'Speed', type: 'many', opts: [
+      { id: 'speed', defs: ["aboveLimit", "confZone"], q: 'Speed', type: 'many', opts: [
         ['155', '155 km/h or more'], ['45', '45 km/h or more over the limit'], ['30', '30 km/h or more over the limit (aggravation)'], ['90', '90 km/h or more over the limit (confiscation ground)']
       ] },
-      { id: 'tyres', q: 'Wilful tyre smoke, excessive noise or burnout marks?', type: 'one', opts: [['no', 'No'], ['yes', 'Yes']] },
-      { id: 'pursuit', q: 'Police pursuit or failure to stop', type: 'many', opts: [
+      { id: 'tyres', defs: ["impDrv", "confZone"], q: 'Wilful tyre smoke, excessive noise or burnout marks?', type: 'one', opts: [['no', 'No'], ['yes', 'Yes']] },
+      { id: 'pursuit', defs: ["aggravation"], q: 'Police pursuit or failure to stop', type: 'many', opts: [
         ['failstop', 'Failed to stop when directed (RT(A)A s 39)'], ['escape', 'Driving to escape police pursuit']
       ] },
       { id: 'dui', q: 'Under the influence, incapable of proper control?', type: 'one', opts: [['no', 'No'], ['alc', 'Alcohol'], ['drug', 'Drugs'], ['both', 'Alcohol and drugs']] },
-      { id: 'harm', q: 'Crash outcome', type: 'one', opts: [
+      { id: 'harm', defs: ["bh", "gbh"], q: 'Crash outcome', type: 'one', opts: [
         ['none', 'No crash'], ['prop', 'Property damage only'], ['bh', 'Bodily harm'], ['gbh', 'Grievous bodily harm'], ['death', 'Death']
       ] },
       { id: 'duties', q: 'Driver’s crash duties breached', type: 'many', show: (a) => a.harm && a.harm !== 'none', opts: [
@@ -331,12 +331,12 @@
         opts: [['no', 'No'], ['yes', 'Yes (defence to failing to report)']] },
       { id: 'owner', q: 'Owner or person entrusted refused to help identify the driver, or gave false information?', type: 'one', show: (a) => ['bh', 'gbh', 'death'].includes(a.harm),
         opts: [['no', 'No'], ['yes', 'Yes']] },
-      { id: 'aggr', q: 'Other circumstances of aggravation (s 49AB)', type: 'many', opts: [
+      { id: 'aggr', defs: ["aggravation"], q: 'Other circumstances of aggravation (s 49AB)', type: 'many', opts: [
         ['noconsent', 'Driving without the owner’s consent'], ['unlic', 'Never licensed, or s 49(3) unlicensed'], ['class', 'Wrong licence class'], ['el', 'Extraordinary licence breach']
       ] },
       { id: 'prior', q: 'Prior conviction for the same offence?', type: 'one', opts: [['0', 'None known'], ['1', 'One'], ['2', 'Two or more']] },
-      { id: 'priorImp', q: 'Previous impounding offence (driving) — convicted or charge pending?', type: 'one', show: (a) => a.manner === 'reckless' || a.tyres === 'yes' || (a.speed || []).some((s) => s === '155' || s === '45'),
-        opts: [['no', 'No'], ['yes', 'Yes — impound 3 months']] }
+      { id: 'priorImp', defs: ["prevOff", "impDrv"], q: 'Previous impounding offence (driving): convicted or charge pending?', type: 'one', show: (a) => a.manner === 'reckless' || a.tyres === 'yes' || (a.speed || []).some((s) => s === '155' || s === '45'),
+        opts: [['no', 'No'], ['yes', 'Yes: impound 3 months']] }
     ],
     assess(a) {
       const r = { off: [], pow: ['rtaa39', 'rtaa32'], info: [] };

@@ -16,8 +16,8 @@
   ];
 
   window.CLASSES = [
-    { c: 'R', d: 'A motor cycle or a motor carrier.', also: '—', pre: 'Restricted motor cycle licence for 2 years (r 21(4) exceptions).' },
-    { c: 'C', d: 'Motor vehicle (not a motor cycle or motor carrier), GVM 4.5 t or less, seating not more than 12 adults including the driver.', also: 'A moped.', pre: '—' },
+    { c: 'R', d: 'A motor cycle or a motor carrier.', also: 'Nil', pre: 'Restricted motor cycle licence for 2 years (r 21(4) exceptions).' },
+    { c: 'C', d: 'Motor vehicle (not a motor cycle or motor carrier), GVM 4.5 t or less, seating not more than 12 adults including the driver.', also: 'A moped.', pre: 'Nil' },
     { c: 'LR', d: 'Not a motor cycle or motor carrier, and either GVM 4.5 t or less seating more than 12 adults, or GVM over 4.5 t up to 8 t.', also: 'Class C, or a moped.', pre: 'Car licence for one year.' },
     { c: 'MR', d: 'Not a motor cycle or motor carrier; 2 axles and GVM over 8 t.', also: 'Classes LR, C, or a moped.', pre: 'Car licence for one year.' },
     { c: 'HR', d: 'Not a motor cycle or motor carrier; at least 3 axles and GVM over 8 t.', also: 'Classes MR, LR, C, or a moped.', pre: 'Non-provisional car licence for 2 years.' },

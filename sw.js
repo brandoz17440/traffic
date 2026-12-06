@@ -1,8 +1,8 @@
 /* Offline cache. Bump VERSION on every release so phones pick up new files. */
-const VERSION = 'ota-v1.0.0';
+const VERSION = 'ota-v1.1.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'css/app.css', 'js/signs.js', 'js/library.js', 'js/workflows.js', 'js/data.js', 'js/app.js',
+  'css/app.css', 'js/signs.js', 'js/library.js', 'js/workflows.js', 'js/data.js', 'js/refs.js', 'js/glossary.js', 'js/app.js',
   'data/legislation.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];

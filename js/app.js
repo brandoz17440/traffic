@@ -1,13 +1,15 @@
-/* Officer Traffic Assist — app shell, router and views. */
+/* Officer Traffic Assist: app shell, router and views. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const { OFF, POW, PU } = window.LIB;
   const WF = window.WORKFLOWS;
   const S = window.SIGNS;
+  const R = window.REFS;
+  const G = window.GLOSS;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = R.esc;
   const money = (pu) => '$' + (pu * PU).toLocaleString('en-AU');
   const view = $('#view');
 
@@ -32,13 +34,26 @@
   }
   const answersMem = {};
 
-  /* ── theme ── */
+  /* ── zoom lock (pinch and double-tap) ── */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  let lastTouch = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouch < 300 && !e.target.closest('button, a, input, select, textarea, [role="button"], label')) e.preventDefault();
+    lastTouch = now;
+  }, { passive: false });
+
+  /* ── theme and text size ── */
   function applyTheme() {
     const t = store.get('theme', 'auto');
     if (t === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
   }
-  applyTheme();
+  const SIZES = [0.9, 1, 1.15, 1.3, 1.5];
+  function applySize() { document.documentElement.style.setProperty('--tfs', SIZES[store.get('tfs', 1)] || 1); }
+  function bumpSize(d) { const i = Math.max(0, Math.min(SIZES.length - 1, store.get('tfs', 1) + d)); store.set('tfs', i); applySize(); }
+  applyTheme(); applySize();
   $('#themeBtn').innerHTML = S.moon;
   $('#themeBtn').addEventListener('click', () => {
     const cur = store.get('theme', 'auto');
@@ -59,8 +74,9 @@
     setTimeout(() => t.remove(), 2200);
   }
 
-  /* ── legislation data (lazy) ── */
+  /* ── legislation data ── */
   let LEG = null, LEGP = null;
+  const TITLES = {};
   function loadLeg() {
     if (LEG) return Promise.resolve(LEG);
     if (!LEGP) {
@@ -70,22 +86,169 @@
           a.idx = {};
           a.sections.forEach((s, i) => { s.i = i; s.lc = (s.h + ' ' + s.t).toLowerCase(); if (!(s.n in a.idx)) a.idx[s.n] = s; });
           byId[a.id] = a;
+          TITLES[a.title] = a.id;
         });
+        TITLES['The Criminal Code'] = 'cc'; TITLES['Criminal Code'] = 'cc';
         LEG = { acts: d.acts, byId };
         return LEG;
       });
     }
     return LEGP;
   }
-  const actMeta = {
-    rta: 'Road Traffic Act 1974', rtva: 'Road Traffic (Vehicles) Act 2012', rtc: 'Road Traffic Code 2000', rtaa: 'Road Traffic (Administration) Act 2008',
-    rtar: 'Road Traffic (Administration) Regulations 2014', adr: 'Road Traffic (Authorisation to Drive) Regulations 2014', rtadA: 'Road Traffic (Authorisation to Drive) Act 2008',
-    rtvr: 'Road Traffic (Vehicles) Regulations 2014', cia: 'Criminal Investigation Act 2006', bail: 'Bail Act 1982', cc: 'The Criminal Code'
-  };
   const secHref = (ref) => { const [a, n] = ref.split(':'); return `#/sec/${a}/${encodeURIComponent(n)}`; };
+  const getSec = (act, n) => LEG && LEG.byId[act] && LEG.byId[act].idx[n];
+  const hasSec = (act, n) => !!getSec(act, n);
+  function citeOf(act, n, sub) {
+    const a = LEG && LEG.byId[act];
+    if (!a) return n + (sub || '');
+    return `${a.short} ${/^Sch/.test(n) ? '' : a.unit + ' '}${n}${sub || ''}`;
+  }
+
+  /* reference context: which Act a bare "s 12" or "r 12" means */
+  const UNIT = { rta: 's', rtaa: 's', rtadA: 's', rtva: 's', cia: 's', bail: 's', cc: 's', adr: 'r', rtvr: 'r', rtar: 'r', rtc: 'r' };
+  const CAT = { licence: { s: 'rta', r: 'adr' }, vehicle: { s: 'rtva', r: 'rtvr' }, drink: { s: 'rta', r: 'adr' }, crash: { s: 'rta', r: 'adr' } };
+  function ctxFor(ref, cat) { const a = ref.split(':')[0]; const c = Object.assign({}, CAT[cat] || CAT.drink); c[UNIT[a]] = a; return c; }
+  const L = (t, ctx) => R.linkify(t, ctx || CAT.drink);
+
+  /* formatted legislation lines, with highlight and in-text links */
+  function fmtLines(lines, hi, act) {
+    const merged = [], hiM = new Set();
+    lines.forEach((ln, i) => {
+      const prev = merged[merged.length - 1];
+      if (merged.length && (/^\([0-9A-Za-z]{1,4}\)(,|\s(or|and)\s)/.test(ln) || (/^(Table|Column|Item) (to|in|of)\b/.test(ln) && !/[.;:—]$/.test(prev)))) { merged[merged.length - 1] += ' ' + ln; if (hi && hi.has(i)) hiM.add(merged.length - 1); return; }
+      merged.push(ln); if (hi && hi.has(i)) hiM.add(merged.length - 1);
+    });
+    return merged.map((ln, i) => {
+      let cls = '';
+      if (/^\(\d+[A-Za-z]*\)/.test(ln)) cls = '';
+      else if (/^\((i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)\)/.test(ln)) cls = 'ind2';
+      else if (/^\([a-z]{1,2}\)/.test(ln)) cls = 'ind1';
+      else if (/^\([A-Z]{1,2}\)/.test(ln)) cls = 'ind3';
+      if (/^(Penalty|Modified penalty|Summary conviction penalty)/.test(ln)) cls = 'pen';
+      if (/^\[/.test(ln)) cls = 'note';
+      if (ln === '…') cls = 'gap';
+      if (hiM.has(i)) cls += ' hl-line';
+      return `<p class="${cls}">${R.linkifyLeg(ln, act, TITLES, hasSec)}</p>`;
+    }).join('');
+  }
+  function sliceOf(ref, sub) {
+    const [act, n] = ref.split(':');
+    const s = getSec(act, n);
+    if (!s) return null;
+    const ex = R.extract(s.t, sub);
+    return { act, n, s, ex };
+  }
+  function wordingHtml(w) {
+    if (!w || !w.length || !LEG) return '';
+    return w.map(([ref, sub], i) => {
+      const x = sliceOf(ref, sub);
+      const [act, n] = ref.split(':');
+      const label = citeOf(act, n, sub);
+      if (!x) return `<div class="wording"><div class="wh">Wording · ${esc(label)}</div><p class="when">Not loaded in this app. Check legislation.wa.gov.au.</p></div>`;
+      const body = `<div class="wt txt">${fmtLines(x.ex.lines, x.ex.hi, act)}</div>`;
+      const open = `<span role="button" tabindex="0" class="ref" data-act="${act}" data-n="${esc(n)}" data-sub="${esc(sub || '')}">Open</span>`;
+      if (i === 0) return `<div class="wording"><div class="wh"><span>Wording · ${esc(label)}${sub ? '' : ' (whole provision)'}</span>${open}</div><div class="clampbox">${body}</div><button type="button" class="more" hidden>Show all</button></div>`;
+      return `<details class="wording"><summary>Wording · ${esc(label)}</summary>${body}<div class="wh" style="justify-content:flex-end">${open}</div></details>`;
+    }).join('');
+  }
+  function defsHtml(keys) {
+    if (!keys || !keys.length) return '';
+    return `<div class="defs"><span class="dl">Defined terms</span>${keys.filter((k) => G[k]).map((k) => `<span role="button" tabindex="0" class="gl" data-g="${k}">${esc(G[k].term)}</span>`).join('')}</div>`;
+  }
+
+  /* ── bottom sheet ── */
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet-bg'; sheet.hidden = true;
+  sheet.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <div class="sheet-h"><button type="button" class="sh-back" aria-label="Back">${S.back}</button><div class="sh-t" id="shT"></div><button type="button" class="sh-x" aria-label="Close">✕</button></div>
+    <div class="sheet-b"></div>
+    <div class="sheet-f"><button type="button" class="btn alt sh-whole">Whole section</button><a class="btn alt sh-open">Open page</a>
+      <span class="sizer"><button type="button" class="btn alt sh-sm" aria-label="Smaller text">A−</button><button type="button" class="btn alt sh-lg" aria-label="Larger text">A+</button></span></div></div>`;
+  document.body.appendChild(sheet);
+  let stack = [];
+  function openSheet(entry, push) {
+    if (!LEG) { loadLeg().then(() => openSheet(entry, push)); return; }
+    stack = push ? stack.concat([entry]) : [entry];
+    drawSheet();
+    sheet.hidden = false;
+    document.documentElement.classList.add('noscroll');
+  }
+  function closeSheet() { sheet.hidden = true; stack = []; document.documentElement.classList.remove('noscroll'); }
+  function drawSheet() {
+    const e = stack[stack.length - 1];
+    const t = $('.sh-t', sheet), b = $('.sheet-b', sheet);
+    $('.sh-back', sheet).style.visibility = stack.length > 1 ? 'visible' : 'hidden';
+    let act, n, sub, s, lines, hi, meta = '', canWhole = false;
+    if (e.type === 'gl') {
+      const g = G[e.key];
+      [act, n] = g.ref.split(':');
+      s = getSec(act, n);
+      t.innerHTML = `<span class="cite">${esc(citeOf(act, n, g.sub || ''))}</span><b>${esc(g.term)}</b>`;
+      if (!s) { b.innerHTML = '<p>Not loaded in this app.</p>'; return; }
+      if (g.def) {
+        const d = R.defExtract(s.t, g.def);
+        lines = d ? d.split('\n') : s.t.split('\n');
+        hi = new Set();
+      } else {
+        const ex = R.extract(s.t, g.sub); lines = ex.lines; hi = ex.hi;
+      }
+      canWhole = !e.whole;
+      if (e.whole) { lines = s.t.split('\n'); hi = new Set(); }
+      meta = `${LEG.byId[act].title} · ${/^Sch/.test(n) ? n : LEG.byId[act].unit + ' ' + n} ${s.h}`;
+    } else {
+      act = e.act; n = e.n; sub = e.sub || '';
+      s = getSec(act, n);
+      const a = LEG.byId[act];
+      t.innerHTML = `<span class="cite">${esc(citeOf(act, n, sub))}</span><b>${esc(s ? s.h : 'Not in the loaded text')}</b>`;
+      if (!s) {
+        b.innerHTML = a && a.partial
+          ? `<p>This app holds selected provisions of the ${esc(a.title)} only, and ${esc(citeOf(act, n))} is not one of them.</p><p><a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">Open legislation.wa.gov.au</a></p>`
+          : `<p>${esc(citeOf(act, n))} does not appear in the loaded reprint${a ? ` of the ${esc(a.title)} (as at ${esc(a.asAt)})` : ''}. Check legislation.wa.gov.au for historical versions.</p><p><a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">Open legislation.wa.gov.au</a></p>`;
+        $('.sh-whole', sheet).hidden = true; $('.sh-open', sheet).hidden = true; return;
+      }
+      let ex = R.extract(s.t, sub);
+      if (e.whole) {
+        const want = new Set(ex.hi.size ? [...ex.hi].map((k) => ex.lines[k]) : (sub ? ex.lines.filter((l) => l !== '…') : []));
+        const all = s.t.split('\n');
+        ex = { lines: all, hi: new Set(all.map((l, k) => (want.has(l) ? k : -1)).filter((k) => k >= 0)), whole: true };
+      }
+      lines = ex.lines; hi = ex.hi; canWhole = !ex.whole;
+      meta = `${a.title} · As at ${a.asAt}${s.c ? ' · ' + s.c : ''}${!ex.whole && sub ? ` · showing ${/^\(\d/.test(sub) ? (a.unit === 'r' ? 'subregulation ' : 'subsection ') : ''}${sub}` : ''}`;
+    }
+    b.innerHTML = `<p class="meta">${esc(meta)}</p><div class="txt">${fmtLines(lines, hi, act)}</div>`;
+    $('.sh-whole', sheet).hidden = !canWhole;
+    $('.sh-open', sheet).hidden = false;
+    $('.sh-open', sheet).href = `#/sec/${act}/${encodeURIComponent(n)}`;
+    b.scrollTop = 0;
+    const h = $('.hl-line', b); if (h && e.whole) h.scrollIntoView({ block: 'center' });
+  }
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet || e.target.closest('.sh-x')) return closeSheet();
+    if (e.target.closest('.sh-back')) { stack.pop(); drawSheet(); return; }
+    if (e.target.closest('.sh-whole')) { stack[stack.length - 1] = Object.assign({}, stack[stack.length - 1], { whole: true }); drawSheet(); return; }
+    if (e.target.closest('.sh-open')) { closeSheet(); return; }
+    if (e.target.closest('.sh-sm')) return bumpSize(-1);
+    if (e.target.closest('.sh-lg')) return bumpSize(1);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !sheet.hidden) closeSheet();
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ref, .gl')) { e.preventDefault(); e.target.click(); }
+  });
+  /* refs and defined terms anywhere: capture phase so they never toggle a parent option */
+  document.addEventListener('click', (e) => {
+    const r = e.target.closest('.ref');
+    const g = !r && e.target.closest('.gl');
+    if (!r && !g) return;
+    e.preventDefault(); e.stopPropagation();
+    const inSheet = !!e.target.closest('.sheet');
+    if (r) openSheet({ type: 'ref', act: r.dataset.act, n: r.dataset.n, sub: r.dataset.sub }, inSheet);
+    else openSheet({ type: 'gl', key: g.dataset.g }, inSheet);
+  }, true);
+  window.addEventListener('hashchange', () => { if (!sheet.hidden) closeSheet(); });
 
   /* ── header state ── */
   function setTop(back) { $('.top').classList.toggle('has-back', !!back); }
+  function spinner() { view.innerHTML = '<div class="spinner"></div>'; }
 
   /* ════════ HOME ════════ */
   function vHome() {
@@ -99,7 +262,7 @@
     const item = (x) => `<a href="${favHref(x)}"><span class="cite">${esc(favTag(x))}</span><span class="t">${esc(x.label)}</span></a>`;
     view.innerHTML = `
       <h1>Roadside workflows</h1>
-      <p class="lead">Answer the prompts. Get offences, sections, penalties and powers from the loaded WA legislation.</p>
+      <p class="lead">Answer the prompts. Get offences, sections, penalties and powers from the loaded WA legislation. Tap any section number or defined term to read its exact wording.</p>
       <div class="tiles">${tiles}</div>
       <h2>Tools</h2><div class="tools">${tools}</div>
       <h2>Favourites</h2><div class="list">${f.length ? f.map(item).join('') : '<div class="empty">Tap ☆ on a workflow, offence or section to pin it here.</div>'}</div>
@@ -114,17 +277,23 @@
     const w = WF.find((x) => x.id === id);
     if (!w) return vNotFound();
     setTop(true);
+    spinner();
+    loadLeg().then(() => drawWorkflow(w)).catch(() => drawWorkflow(w));
+  }
+  function drawWorkflow(w) {
+    const id = w.id;
     addRecent('wf', id, w.title);
     const a = answersMem[id] || (answersMem[id] = {});
+    const ctx = CAT[id];
     view.innerHTML = `
       <div class="wf-head">${S[w.sign]}<div><h1>${esc(w.title)}</h1><div class="lead" style="margin:0">${esc(w.sub)}</div></div>
-      <button class="star" style="color:var(--ink);margin-left:auto" aria-pressed="${isFav('wf', id)}" title="Favourite" data-fav>${isFav('wf', id) ? '★' : '☆'}</button></div>
+      <button class="star ink" aria-pressed="${isFav('wf', id)}" title="Favourite" data-fav>${isFav('wf', id) ? '★' : '☆'}</button></div>
       <form id="wfForm" onsubmit="return false"></form>
       <div class="wf-actions"><button class="btn alt" type="button" id="reset">Reset answers</button><button class="btn alt" type="button" id="print">Print / save PDF</button></div>
       <div id="results"></div>
       <div class="dock"><button class="btn hv" id="toRes" type="button">View results</button></div>`;
     $('[data-fav]').addEventListener('click', (e) => { const on = toggleFav('wf', id, w.title); e.target.textContent = on ? '★' : '☆'; e.target.setAttribute('aria-pressed', on); });
-    $('#reset').addEventListener('click', () => { answersMem[id] = {}; vWorkflow(id); window.scrollTo(0, 0); });
+    $('#reset').addEventListener('click', () => { answersMem[id] = {}; drawWorkflow(w); window.scrollTo(0, 0); });
     $('#print').addEventListener('click', () => window.print());
     $('#toRes').addEventListener('click', () => $('#results').scrollIntoView({ behavior: 'smooth' }));
     if ('IntersectionObserver' in window) {
@@ -133,14 +302,14 @@
     }
     const form = $('#wfForm');
     const draw = () => {
-      form.innerHTML = w.questions.filter((q) => !q.show || q.show(a)).map((q) => qHtml(q, a[q.id])).join('');
+      form.innerHTML = w.questions.filter((q) => !q.show || q.show(a)).map((q) => qHtml(q, a[q.id], ctx)).join('');
       drawResults();
     };
     const drawResults = () => {
       const r = w.assess(a);
       const n = r.off.length;
-      $('#toRes').textContent = n ? `View results — ${n} offence${n > 1 ? 's' : ''}` : 'View results';
-      $('#results').innerHTML = resultsHtml(r);
+      $('#toRes').textContent = n ? `View results · ${n} offence${n > 1 ? 's' : ''}` : 'View results';
+      $('#results').innerHTML = resultsHtml(r, id);
       bindCards($('#results'));
     };
     form.addEventListener('click', (e) => {
@@ -161,20 +330,22 @@
     });
     draw();
   }
-  function qHtml(q, val) {
-    const help = q.help ? `<p class="help">${esc(q.help)}</p>` : '';
+  function qHtml(q, val, ctx) {
+    const help = q.help ? `<p class="help">${L(q.help, ctx)}</p>` : '';
+    const defs = defsHtml(q.defs);
     if (q.type === 'num') {
-      return `<div class="q"><label for="q_${q.id}">${esc(q.q)}</label>${help}<input class="num" id="q_${q.id}" data-q="${q.id}" type="number" inputmode="decimal" step="${q.step}" min="${q.min}" max="${q.max}" value="${esc(val || '')}" placeholder="e.g. 0.085"></div>`;
+      return `<div class="q"><label for="q_${q.id}">${L(q.q, ctx)}</label>${help}<input class="num" id="q_${q.id}" data-q="${q.id}" type="number" inputmode="decimal" step="${q.step}" min="${q.min}" max="${q.max}" value="${esc(val || '')}" placeholder="e.g. 0.085">${defs}</div>`;
     }
     const sel = (v) => (q.type === 'many' ? (val || []).includes(v) : val === v);
-    const opts = q.opts.map(([v, l, h]) => `<button type="button" class="opt" data-q="${q.id}" data-v="${v}" aria-pressed="${sel(v)}">${esc(l)}${h ? `<small>${esc(h)}</small>` : ''}</button>`).join('');
-    return `<div class="q"><div class="ql">${esc(q.q)}${q.type === 'many' ? ' <small style="color:var(--muted);font-weight:400">(tick all that apply)</small>' : ''}</div>${help}<div class="opts ${q.type === 'many' ? 'many' : ''}">${opts}</div></div>`;
+    const opts = q.opts.map(([v, l, h]) => `<button type="button" class="opt" data-q="${q.id}" data-v="${v}" aria-pressed="${sel(v)}">${L(l, ctx)}${h ? `<small>${L(h, ctx)}</small>` : ''}</button>`).join('');
+    return `<div class="q"><div class="ql">${L(q.q, ctx)}${q.type === 'many' ? ' <small class="muted">(tick all that apply)</small>' : ''}</div>${help}<div class="opts ${q.type === 'many' ? 'many' : ''}">${opts}</div>${defs}</div>`;
   }
-  function resultsHtml(r) {
+  function resultsHtml(r, wfId) {
+    const ctx = CAT[wfId];
     let h = `<div class="res-h"><h2 style="margin:0">Offences</h2><div class="bar"></div></div>`;
-    h += r.off.length ? r.off.map((o) => offCard(o)).join('') : `<div class="card inf"><div class="cb">${esc(r.none || 'Answer the prompts above.')}</div></div>`;
+    h += r.off.length ? r.off.map((o) => offCard(o, ctx)).join('') : `<div class="card inf"><div class="cb">${esc(r.none || 'Answer the prompts above.')}</div></div>`;
     if (r.pow && r.pow.length) h += `<div class="res-h"><h2 style="margin:0">Powers</h2><div class="bar"></div></div>` + r.pow.map((p) => powCard(p)).join('');
-    if (r.info && r.info.length) h += `<div class="res-h"><h2 style="margin:0">Notes</h2><div class="bar"></div></div><div class="card inf"><div class="cb"><ul class="notes" style="color:inherit">${r.info.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div></div>`;
+    if (r.info && r.info.length) h += `<div class="res-h"><h2 style="margin:0">Notes</h2><div class="bar"></div></div><div class="card inf"><div class="cb"><ul class="notes ink">${r.info.map((i) => `<li>${L(i, ctx)}</li>`).join('')}</ul></div></div>`;
     return h;
   }
 
@@ -185,15 +356,15 @@
     if (max != null) return `up to ${max} PU <span class="dollar">${money(max)}</span>`;
     return `min ${min} PU <span class="dollar">${money(min)}</span>`;
   }
-  function penRows(d, hl) {
+  function penRows(d, hl, ctx) {
     if (!d.pen) return '';
     const rows = d.pen.map((p) => {
       const fine = fineTxt(p.min, p.max);
-      const imp = p.imp ? (fine ? esc(p.imp) : 'Imprisonment ' + esc(p.imp)) : '';
-      const parts = [fine, imp, p.note ? esc(p.note) : ''].filter(Boolean).join(' ');
-      return `<tr class="${hl && hl === p.l ? 'hl' : ''}"><td><b>${esc(p.l)}</b></td><td>${parts || '—'}</td><td>${p.disq ? esc(p.disq) : '—'}</td></tr>`;
+      const imp = p.imp ? (fine ? L(p.imp, ctx) : 'Imprisonment ' + L(p.imp, ctx)) : '';
+      const parts = [fine, imp, p.note ? L(p.note, ctx) : ''].filter(Boolean).join(' ');
+      return `<tr class="${hl && hl === p.l ? 'hl' : ''}"><td><b>${L(p.l, ctx)}</b></td><td>${parts || '-'}</td><td>${p.disq ? L(p.disq, ctx) : '-'}</td></tr>`;
     }).join('');
-    return `<div class="scroll-x"><table class="pen"><thead><tr><th>${d.penSrc ? esc('Penalty (' + d.penSrc + ')') : 'Penalty'}</th><th>Fine / jail</th><th>Disqualification</th></tr></thead><tbody>${rows}</tbody></table></div>${d.disqAll ? `<p class="when"><b>${esc(d.disqAll)}</b></p>` : ''}`;
+    return `<div class="scroll-x"><table class="pen"><thead><tr><th>${d.penSrc ? 'Penalty (' + L(d.penSrc, ctx) + ')' : 'Penalty'}</th><th>Fine / jail</th><th>Disqualification</th></tr></thead><tbody>${rows}</tbody></table></div>${d.disqAll ? `<p class="when"><b>${L(d.disqAll, ctx)}</b></p>` : ''}`;
   }
   function tableHtml(d, o) {
     const t = d.table; if (!t) return '';
@@ -207,93 +378,101 @@
     }).join('');
     return `<div class="scroll-x"><table class="pen">${head}${body}</table></div>`;
   }
-  function dpHtml(d, o) {
+  function dpHtml(d, o, ctx) {
     if (!d.dp) return '';
     const hol = o && o.hol;
     if (d.dp.bands) {
       const bac = o && o.bac;
       const band = bac != null ? (bac < 0.06 ? 0 : bac < 0.07 ? 1 : 2) : -1;
-      return d.dp.bands.map((b, i) => `<span class="chip dp" style="${i === band ? 'outline:3px solid var(--hivis)' : ''}">Demerits ${esc(b.band)}: <b>${hol ? b.hol : b.n}</b>${hol ? ' (holiday)' : ` <small>(holiday ${b.hol})</small>`}</span>`).join('') + `<span class="chip">Source: ${esc(d.dp.src)}</span>`;
+      return d.dp.bands.map((b, i) => `<span class="chip dp${i === band ? ' on' : ''}">Demerits ${esc(b.band)}: <b>${hol ? b.hol : b.n}</b>${hol ? ' (holiday)' : ` <small>(holiday ${b.hol})</small>`}</span>`).join('') + `<span class="chip">Source: ${L(d.dp.src, ctx)}</span>`;
     }
     const n = hol && d.dp.hol ? d.dp.hol : d.dp.n;
-    return `<span class="chip dp">Demerits <b>${n}</b>${d.dp.hol ? (hol ? ' (holiday)' : ` <small>(holiday ${d.dp.hol})</small>`) : ''} · ${esc(d.dp.src)}</span>`;
+    return `<span class="chip dp">Demerits <b>${n}</b>${d.dp.hol ? (hol ? ' (holiday)' : ` <small>(holiday ${d.dp.hol})</small>`) : ''} · ${L(d.dp.src, ctx)}</span>`;
   }
-  function offCard(o) {
+  function citeChip(ref, cite) {
+    const [act, n] = ref.split(':');
+    const m = cite.match(/\d+[A-Z]*((?:\([0-9A-Za-z]+\))*)/);
+    const sub = m ? (m[1].match(/^\([0-9A-Za-z]+\)/) || [''])[0] : '';
+    return `<span role="button" tabindex="0" class="cite ref" data-act="${act}" data-n="${esc(n)}" data-sub="${esc(sub)}">${esc(cite)}</span>`;
+  }
+  function offCard(o, wctx) {
     const d = OFF[o.id]; if (!d) return '';
+    const ctx = ctxFor(d.ref, d.cat);
     const mp = o.heavy && d.mpHeavy ? d.mpHeavy : d.mp;
-    const mpChip = mp ? `<span class="chip mp">Infringement <b>${mp} PU · ${money(mp)}</b></span><span class="chip">${esc(d.mpSrc)}</span>`
-      : d.mpSrc ? `<span class="chip">${esc(d.mpSrc)}</span>` : '';
+    const mpChip = mp ? `<span class="chip mp">Infringement <b>${mp} PU · ${money(mp)}</b></span><span class="chip">${L(d.mpSrc, ctx)}</span>`
+      : d.mpSrc ? `<span class="chip">${L(d.mpSrc, ctx)}</span>` : '';
     const notes = [].concat(o.mpNote ? [o.mpNote] : [], d.notes || []);
     return `<article class="card off">
-      <div class="ch"><span class="cite">${esc(d.cite)}</span><h3>${esc(d.title)}</h3><button class="star" data-favoff="${o.id}" aria-pressed="${isFav('off', o.id)}" title="Favourite">${isFav('off', o.id) ? '★' : '☆'}</button></div>
+      <div class="ch">${citeChip(d.ref, d.cite)}<h3>${esc(d.title)}</h3><button class="star" data-favoff="${o.id}" aria-pressed="${isFav('off', o.id)}" title="Favourite">${isFav('off', o.id) ? '★' : '☆'}</button></div>
       <div class="cb">
-        ${o.why ? `<p class="why">${esc(o.why)}</p>` : ''}
-        <p class="when">${esc(d.when)}</p>
-        ${penRows(d, o.hl)}${tableHtml(d, o)}
-        <div class="chips">${mpChip}${dpHtml(d, o)}
-          ${d.arrest ? `<span class="chip ar">⚑ ${esc(d.arrest)}</span>` : ''}
-          ${d.impound ? `<span class="chip im">⛍ ${esc(d.impound)}</span>` : ''}</div>
-        ${notes.length ? `<ul class="notes">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-        <div class="foot"><a class="lnk" href="${secHref(d.ref)}">Read ${esc(d.ref.split(':')[0].toUpperCase())} ${esc(d.ref.split(':')[1])}</a></div>
+        ${o.why ? `<p class="why">${L(o.why, wctx || ctx)}</p>` : ''}
+        <p class="when"><b class="lbl">In short</b> ${L(d.when, ctx)}</p>
+        ${wordingHtml(d.w)}
+        ${defsHtml(d.defs)}
+        ${penRows(d, o.hl, ctx)}${tableHtml(d, o)}
+        <div class="chips">${mpChip}${dpHtml(d, o, ctx)}
+          ${d.arrest ? `<span class="chip ar">⚑ ${L(d.arrest, ctx)}</span>` : ''}
+          ${d.impound ? `<span class="chip im">⛍ ${L(d.impound, ctx)}</span>` : ''}</div>
+        ${notes.length ? `<ul class="notes">${notes.map((n) => `<li>${L(n, ctx)}</li>`).join('')}</ul>` : ''}
+        <div class="foot"><a class="lnk" href="${secHref(d.ref)}">Open full ${esc(citeOf(...d.ref.split(':')))}</a></div>
       </div></article>`;
   }
   function powCard(id) {
     const p = POW[id]; if (!p) return '';
-    return `<article class="card pow"><div class="ch"><span class="cite">${esc(p.cite)}</span><h3>${esc(p.title)}</h3></div>
-      <div class="cb"><p style="margin:0">${esc(p.txt)}</p><div class="foot"><a class="lnk" href="${secHref(p.ref)}">Read the section</a></div></div></article>`;
+    const ctx = ctxFor(p.ref, 'drink');
+    return `<article class="card pow"><div class="ch">${citeChip(p.ref, p.cite)}<h3>${esc(p.title)}</h3></div>
+      <div class="cb"><p class="when"><b class="lbl">In short</b> ${L(p.txt, ctx)}</p>${wordingHtml(p.w)}${defsHtml(p.defs)}
+      <div class="foot"><a class="lnk" href="${secHref(p.ref)}">Open full ${esc(citeOf(...p.ref.split(':')))}</a></div></div></article>`;
   }
   function bindCards(root) {
     $$('[data-favoff]', root).forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.favoff; const on = toggleFav('off', id, OFF[id].title);
       b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', on);
     }));
+    requestAnimationFrame(() => $$('.clampbox', root).forEach((c) => {
+      const more = c.nextElementSibling;
+      if (c.scrollHeight > c.clientHeight + 4) { more.hidden = false; more.onclick = () => { const op = c.classList.toggle('open'); more.textContent = op ? 'Show less' : 'Show all'; }; }
+      else c.classList.add('open');
+    }));
   }
 
   /* ════════ SINGLE OFFENCE ════════ */
   function vOffence(id) {
     const d = OFF[id]; if (!d) return vNotFound();
-    setTop(true);
-    addRecent('off', id, d.title);
-    view.innerHTML = offCard({ id }) ;
-    bindCards(view);
+    setTop(true); spinner();
+    loadLeg().then(() => {
+      addRecent('off', id, d.title);
+      view.innerHTML = offCard({ id });
+      bindCards(view);
+    });
   }
 
   /* ════════ SECTION VIEWER ════════ */
-  function fmtText(t) {
-    return t.split('\n').map((ln) => {
-      let cls = '';
-      if (/^\((\d+[A-Z]*|[a-z]{1,2})\)/.test(ln) && /^\(\d/.test(ln)) cls = '';
-      else if (/^\([a-z]{1,2}\)/.test(ln) && !/^\((i|ii|iii|iv|v|vi|vii|viii|ix|x)\)/.test(ln)) cls = 'ind1';
-      else if (/^\((i|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)\)/.test(ln)) cls = 'ind2';
-      else if (/^\([A-Z]{1,2}\)/.test(ln)) cls = 'ind3';
-      if (/^(Penalty|Modified penalty|Summary conviction penalty)/.test(ln)) cls = 'pen';
-      if (/^\[/.test(ln)) cls = 'note';
-      return `<p class="${cls}">${esc(ln)}</p>`;
-    }).join('');
-  }
   function vSection(actId, n) {
-    setTop(true);
-    view.innerHTML = '<div class="spinner"></div>';
-    loadLeg().then((L) => {
-      const a = L.byId[actId];
+    setTop(true); spinner();
+    loadLeg().then((LG) => {
+      const a = LG.byId[actId];
       const s = a && a.idx[n];
       if (!s) {
-        view.innerHTML = `<div class="leg"><h1>${esc((actMeta[actId] || actId) + ' ' + n)}</h1><p>This provision is not in the loaded text${a && a.partial ? ' (this Act or Regulation is only partly loaded)' : ''}.</p><p><a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">Open legislation.wa.gov.au</a></p></div>`;
+        view.innerHTML = `<div class="leg"><h1>${esc(citeOf(actId, n))}</h1><p>This provision is not in the loaded text${a && a.partial ? ' (only selected provisions of this instrument are loaded)' : ''}.</p><p><a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">Open legislation.wa.gov.au</a></p></div>`;
         return;
       }
       const key = actId + ':' + n;
-      addRecent('sec', key, `${a.short} ${a.unit} ${n} — ${s.h}`);
+      addRecent('sec', key, `${a.short} ${a.unit} ${n}: ${s.h}`);
       const prev = a.sections[s.i - 1], next = a.sections[s.i + 1];
+      const pre = /^Sch/.test(s.n) ? '' : a.unit + ' ';
       view.innerHTML = `<article class="leg">
         <div class="meta">${esc(a.title)} · As at ${esc(a.asAt)} · PCO ${esc(a.pco)}${a.partial ? ' · selected provisions only' : ''}</div>
-        <div style="display:flex;gap:10px;align-items:flex-start"><h1 style="flex:1">${esc(a.unit === 'r' && !/^Sch/.test(s.n) ? 'r ' : /^Sch/.test(s.n) ? '' : 's ')}${esc(s.n)} ${esc(s.h)}</h1>
-        <button class="star" style="color:var(--ink)" data-favsec aria-pressed="${isFav('sec', key)}">${isFav('sec', key) ? '★' : '☆'}</button></div>
+        <div style="display:flex;gap:10px;align-items:flex-start"><h1 style="flex:1">${esc(pre + s.n)} ${esc(s.h)}</h1>
+        <button class="star ink" data-favsec aria-pressed="${isFav('sec', key)}">${isFav('sec', key) ? '★' : '☆'}</button></div>
         ${s.c ? `<div class="ctx">${esc(s.c)}</div>` : ''}
-        <div class="txt">${fmtText(s.t)}</div>
+        <div class="sizer" style="margin-bottom:8px"><button type="button" class="btn alt" data-sz="-1" aria-label="Smaller text">A−</button><button type="button" class="btn alt" data-sz="1" aria-label="Larger text">A+</button></div>
+        <div class="txt">${fmtLines(s.t.split('\n'), null, actId)}</div>
         <div class="nav">${prev ? `<a class="btn alt" href="#/sec/${actId}/${encodeURIComponent(prev.n)}">‹ ${esc(prev.n)}</a>` : '<span></span>'}${next ? `<a class="btn alt" href="#/sec/${actId}/${encodeURIComponent(next.n)}">${esc(next.n)} ›</a>` : '<span></span>'}</div>
         <p class="foot-note">© State of Western Australia. Licensed under CC BY 4.0. Text extracted from the official PDF reprint; layout simplified, tables flattened. Confirm the current version on <a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">legislation.wa.gov.au</a>.</p>
       </article>`;
-      $('[data-favsec]').addEventListener('click', (e) => { const on = toggleFav('sec', key, `${a.short} ${a.unit} ${n} — ${s.h}`); e.target.textContent = on ? '★' : '☆'; });
+      $('[data-favsec]').addEventListener('click', (e) => { const on = toggleFav('sec', key, `${a.short} ${a.unit} ${n}: ${s.h}`); e.target.textContent = on ? '★' : '☆'; });
+      $$('[data-sz]').forEach((b) => b.addEventListener('click', () => bumpSize(Number(b.dataset.sz))));
       window.scrollTo(0, 0);
     }).catch(() => { view.innerHTML = '<p>Could not load the legislation text. Connect once to cache it for offline use.</p>'; });
   }
@@ -305,9 +484,9 @@
     view.innerHTML = `<h1>Legislation search</h1>
       <div class="search-box"><input id="sq" type="search" placeholder="Words, or a section e.g. “s 64AA”, “r 120”" value="${esc(q0 || '')}" autocomplete="off" enterkeyhint="search"></div>
       <div class="filters" id="sf"></div><div id="sr"><div class="spinner"></div></div>`;
-    loadLeg().then((L) => {
+    loadLeg().then((LG) => {
       const f = $('#sf');
-      f.innerHTML = [['all', 'All']].concat(L.acts.map((a) => [a.id, a.short])).map(([id, l]) => `<button data-a="${id}" aria-pressed="${searchAct === id}">${esc(l)}</button>`).join('');
+      f.innerHTML = [['all', 'All']].concat(LG.acts.map((a) => [a.id, a.short])).map(([id, l]) => `<button data-a="${id}" aria-pressed="${searchAct === id}">${esc(l)}</button>`).join('');
       f.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; searchAct = b.dataset.a; $$('button', f).forEach((x) => x.setAttribute('aria-pressed', x.dataset.a === searchAct)); run(); });
       const inp = $('#sq');
       let tm;
@@ -317,16 +496,16 @@
       function run() {
         const q = inp.value.trim();
         history.replaceState(null, '', '#/search' + (q ? '?q=' + encodeURIComponent(q) : ''));
-        $('#sr').innerHTML = q ? searchHtml(L, q) : `<p class="lead">${L.acts.reduce((n, a) => n + a.sections.length, 0).toLocaleString()} provisions across ${L.acts.length} Acts and Regulations, stored for offline use.</p>`;
+        $('#sr').innerHTML = q ? searchHtml(LG, q) : `<p class="lead">${LG.acts.reduce((n, a) => n + a.sections.length, 0).toLocaleString()} provisions across ${LG.acts.length} Acts and Regulations, stored for offline use.</p>`;
       }
     });
   }
-  function searchHtml(L, q) {
-    const acts = L.acts.filter((a) => searchAct === 'all' || a.id === searchAct);
+  function searchHtml(LG, q) {
+    const acts = LG.acts.filter((a) => searchAct === 'all' || a.id === searchAct);
     const m = q.match(/^(?:([a-z()]+)\s+)?(s|r|reg|sec|section|sch)\.?\s*(\d+[a-z]{0,4})$/i);
     let hits = [];
     if (m) {
-      const num = m[3].toUpperCase().replace(/^(\d+)([A-Z]*)$/, (x, d, l) => d + l);
+      const num = m[3].toUpperCase();
       const unit = m[2].toLowerCase().startsWith('r') ? 'r' : m[2].toLowerCase() === 'sch' ? 'sch' : 's';
       const norm = (x) => x.toLowerCase().replace(/[^a-z]/g, '');
       let pool = acts;
@@ -377,91 +556,94 @@
       <h2>Other checks</h2>
       <div class="list">${window.REGO_EXTRA.map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener"><span class="t"><b>${esc(r.name)}</b><small>${esc(r.shows)}</small></span></a>`).join('')}</div>
       <h2>Limits</h2>
-      <div class="card inf"><div class="cb"><ul class="notes" style="color:inherit">
+      <div class="card inf"><div class="cb"><ul class="notes ink">
         <li>Each public check covers its own state’s plates only. No free national public lookup exists.</li>
         <li>These are public services that carry their own accuracy disclaimers. Confirm through official police channels before taking enforcement action.</li>
         <li>Needs reception: these pages load from each government site.</li>
-        <li>Interstate vehicle with a WA-resident owner? See RT(V)A s 4(5) in the Vehicle licence workflow.</li></ul></div></div>`;
+        <li>Interstate vehicle with a WA-resident owner? See ${L('RT(V)A s 4(5)')} in the Vehicle licence workflow.</li></ul></div></div>`;
     const inp = $('#plate');
     inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9·\- ]/g, ''); store.set('lastPlate', inp.value); });
     $('.states').addEventListener('click', async (e) => {
       const b = e.target.closest('.state'); if (!b) return;
       const p = inp.value.replace(/[\s·-]/g, '');
-      if (p) { try { await navigator.clipboard.writeText(p); toast(`${p} copied — paste into the ${b.dataset.s} check`); } catch (err) { toast('Copy failed — type the plate in'); } }
+      if (p) { try { await navigator.clipboard.writeText(p); toast(`${p} copied. Paste it into the ${b.dataset.s} check.`); } catch (err) { toast('Copy failed. Type the plate in.'); } }
       window.open(b.dataset.u, '_blank', 'noopener');
     });
   }
 
   /* ════════ PENALTY CALCULATOR ════════ */
   function vCalc() {
-    setTop(true);
-    const cats = { licence: 'Driver licence', vehicle: 'Vehicle licence & defects', drink: 'Drink & drug driving', crash: 'Dangerous driving & crashes' };
-    const opts = Object.entries(cats).map(([c, l]) => `<optgroup label="${l}">${Object.entries(OFF).filter(([, d]) => d.cat === c).map(([id, d]) => `<option value="${id}">${esc(d.cite)} — ${esc(d.title)}</option>`).join('')}</optgroup>`).join('');
-    view.innerHTML = `<h1>Penalty calculator</h1>
-      <p class="lead">1 penalty unit (PU) = $${PU} (RT(A)A s 7).</p>
-      <div class="calc"><label for="pu"><b>Penalty units</b></label>
-        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="pu" class="num" type="number" inputmode="decimal" min="0" step="1" value="10"><div class="big" id="puOut"></div></div></div>
-      <h2>Offence lookup</h2>
-      <div class="calc"><select id="offSel"><option value="">Choose an offence…</option>${opts}</select>
-        <div style="margin-top:10px" class="seg" role="group" aria-label="Holiday period"><button data-h="0" aria-pressed="true">Normal</button><button data-h="1" aria-pressed="false">Holiday period</button></div>
-        <div id="offOut" style="margin-top:8px"></div></div>`;
-    const pu = $('#pu'), out = $('#puOut');
-    const upd = () => { const v = Number(pu.value) || 0; out.textContent = '$' + (v * PU).toLocaleString('en-AU'); };
-    pu.addEventListener('input', upd); upd();
-    let hol = false;
-    const drawOff = () => { const id = $('#offSel').value; $('#offOut').innerHTML = id ? offCard({ id, hol }) : ''; bindCards($('#offOut')); };
-    $('#offSel').addEventListener('change', drawOff);
-    $('.seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hol = b.dataset.h === '1'; $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawOff(); });
+    setTop(true); spinner();
+    loadLeg().then(() => {
+      const cats = { licence: 'Driver licence', vehicle: 'Vehicle licence & defects', drink: 'Drink & drug driving', crash: 'Dangerous driving & crashes' };
+      const opts = Object.entries(cats).map(([c, l]) => `<optgroup label="${l}">${Object.entries(OFF).filter(([, d]) => d.cat === c).map(([id, d]) => `<option value="${id}">${esc(d.cite)}: ${esc(d.title)}</option>`).join('')}</optgroup>`).join('');
+      view.innerHTML = `<h1>Penalty calculator</h1>
+        <p class="lead">1 penalty unit (PU) = $${PU} (${L('RT(A)A s 7')}).</p>
+        <div class="calc"><label for="pu"><b>Penalty units</b></label>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="pu" class="num" type="number" inputmode="decimal" min="0" step="1" value="10"><div class="big" id="puOut"></div></div></div>
+        <h2>Offence lookup</h2>
+        <div class="calc"><select id="offSel"><option value="">Choose an offence…</option>${opts}</select>
+          <div style="margin-top:10px" class="seg" role="group" aria-label="Holiday period"><button data-h="0" aria-pressed="true">Normal</button><button data-h="1" aria-pressed="false">Holiday period</button></div>
+          <div id="offOut" style="margin-top:8px"></div></div>`;
+      const pu = $('#pu'), out = $('#puOut');
+      const upd = () => { const v = Number(pu.value) || 0; out.textContent = '$' + (v * PU).toLocaleString('en-AU'); };
+      pu.addEventListener('input', upd); upd();
+      let hol = false;
+      const drawOff = () => { const id = $('#offSel').value; $('#offOut').innerHTML = id ? offCard({ id, hol }) : ''; bindCards($('#offOut')); };
+      $('#offSel').addEventListener('change', drawOff);
+      $('.seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; hol = b.dataset.h === '1'; $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawOff(); });
+    });
   }
 
   /* ════════ LICENCE CLASSES ════════ */
   function vClasses() {
     setTop(true);
+    const c = { s: 'rtadA', r: 'adr' };
     view.innerHTML = `<h1>Licence classes & conditions</h1>
-      <p class="lead">RT(AD)R Schedules 1, 2, 4, 6 and 7, with novice, learner and interstate rules.</p>
-      ${window.CLASSES.map((c) => `<div class="cls"><div class="badge">${c.c}</div><div><p>${esc(c.d)}</p><p class="k"><b>Also drives:</b> ${esc(c.also)}</p><p class="k"><b>Prerequisite:</b> ${esc(c.pre)}</p></div></div>`).join('')}
-      <p class="foot-note" style="margin-top:4px"><a href="#/sec/adr/Sch%201">Sch 1</a> · <a href="#/sec/adr/Sch%202">Sch 2</a> · <a href="#/sec/adr/Sch%206">Sch 6</a></p>
+      <p class="lead">RT(AD)R Schedules 1, 2, 4, 6 and 7, with novice, learner and interstate rules. Tap a reference to read it.</p>
+      ${window.CLASSES.map((k) => `<div class="cls"><div class="badge">${k.c}</div><div><p>${esc(k.d)}</p><p class="k"><b>Also drives:</b> ${esc(k.also)}</p><p class="k"><b>Prerequisite:</b> ${L(k.pre, c)}</p></div></div>`).join('')}
+      ${defsHtml(['classes', 'sch7'])}<p class="lead">Class authority and prerequisites: ${L('RT(AD)R r 8', c)}, ${L('r 21(4)', c)}.</p>
       <h2>Condition codes (Sch 7)</h2>
       <div class="card"><div class="cb">${window.CONDS.map(([k, v]) => `<div class="cond"><b>${k}</b><span>${esc(v)}</span></div>`).join('')}
-      <p class="when" style="margin-top:8px">Breaching a Schedule 7 condition means the licence does not authorise the driving (r 35(1)): RTA s 49. Other conditions: r 35(2).</p></div></div>
+      <p class="when" style="margin-top:8px">Breaching a Schedule 7 condition means the licence does not authorise the driving (${L('r 35(1)', c)}): ${L('RTA s 49', c)}. Other conditions: ${L('r 35(2)', c)}.</p></div></div>
       <h2>Towing (Sch 4)</h2>
-      <div class="card"><div class="cb">${window.TOW.map(([k, v]) => `<div class="cond"><b style="font-size:13px">${k}</b><span>${esc(v)}</span></div>`).join('')}</div></div>
+      <div class="card"><div class="cb">${window.TOW.map(([k, v]) => `<div class="cond"><b class="sm">${k}</b><span>${esc(v)}</span></div>`).join('')}</div></div>
       <h2>Learners and P plates</h2>
       <div class="plates"><div class="pl L">L</div><div class="pl Pr">P</div><div class="pl Pg">P</div></div>
-      <div class="card"><div class="cb"><ul class="notes" style="color:inherit">
-        <li><b>Learner:</b> must be accompanied by the instructor and must not exceed 100 km/h (r 47). Instructor: licence held 4+ years, or 2+ years for a moped (r 43). Minimum age 16; 15½ for a moped-only permit (r 44).</li>
-        <li><b>Provisional licence:</b> required for a novice driver or anyone under 19 (r 9). Novice driver = held a licence less than 2 years in total (RT(AD)A s 40(2)).</li>
-        <li><b>Red P:</b> novice driver (type 1A) — held a licence less than 6 months (r 4). <b>Green P:</b> other provisional holders (r 36(3)).</li>
-        <li><b>Red P night rule:</b> no driving midnight–5 am unless for employment, or the shortest route to or from employment or schooling (r 10).</li>
-        <li><b>Red P passenger rule:</b> 1 passenger only unless an experienced driver (4+ years, non-provisional) is aboard, extra passengers are immediate family, or an employer document applies (r 11).</li>
-        <li><b>Minimum licence age:</b> 17; 16 for a moped licence (r 15).</li></ul></div></div>
+      <div class="card"><div class="cb"><ul class="notes ink">
+        <li><b>Learner:</b> must be accompanied by the instructor and must not exceed 100 km/h (${L('r 47', c)}). Instructor: licence held 4+ years, or 2+ years for a moped (${L('r 43', c)}). Minimum age 16; 15½ for a moped-only permit (${L('r 44', c)}).</li>
+        <li><b>Provisional licence:</b> required for a novice driver or anyone under 19 (${L('r 9', c)}). Novice driver = held a licence less than 2 years in total (${L('RT(AD)A s 40(2)', c)}).</li>
+        <li><b>Red P:</b> novice driver (type 1A), held a licence less than 6 months (${L('r 4', c)}). <b>Green P:</b> other provisional holders (${L('r 36(3)', c)}).</li>
+        <li><b>Red P night rule:</b> no driving midnight–5 am unless for employment, or the shortest route to or from employment or schooling (${L('r 10', c)}).</li>
+        <li><b>Red P passenger rule:</b> 1 passenger only unless an experienced driver (4+ years, non-provisional) is aboard, extra passengers are immediate family, or an employer document applies (${L('r 11', c)}).</li>
+        <li><b>Minimum licence age:</b> 17; 16 for a moped licence (${L('r 15', c)}).</li></ul></div></div>
       <h2>Interstate and overseas licences</h2>
-      <div class="card"><div class="cb"><ul class="notes" style="color:inherit">
-        <li>Recognised, with their conditions, but never wider than at home, and not while suspended there or while disqualified here (r 59–61).</li>
-        <li><b>Interstate:</b> stops authorising driving once the holder has usually lived in WA for more than 3 months, unless they hold a Defence Force member or family card (r 61(3), (3A)).</li>
-        <li><b>Overseas:</b> stops once a permanent visa holder has usually lived in WA more than 3 months since the visa grant (r 61(4)). A licence for vehicles up to 3.5 t GVM covers up to 4.5 t (r 61(6)).</li>
-        <li>Must carry and produce the interstate licence (and any required Defence card) on direction (r 63).</li></ul></div></div>`;
+      <div class="card"><div class="cb"><ul class="notes ink">
+        <li>Recognised, with their conditions, but never wider than at home, and not while suspended there or while disqualified here (${L('r 59', c)}, ${L('r 60', c)}, ${L('r 61(2)', c)}).</li>
+        <li><b>Interstate:</b> stops authorising driving once the holder has usually lived in WA for more than 3 months, unless they hold a Defence Force member or family card (${L('r 61(3)', c)}, ${L('r 61(3A)', c)}).</li>
+        <li><b>Overseas:</b> stops once a permanent visa holder has usually lived in WA more than 3 months since the visa grant (${L('r 61(4)', c)}). A licence for vehicles up to 3.5 t GVM covers up to 4.5 t (${L('r 61(6)', c)}).</li>
+        <li>Must carry and produce the interstate licence (and any required Defence card) on direction (${L('r 63', c)}).</li></ul></div></div>`;
   }
 
   /* ════════ ABOUT ════════ */
   function vAbout() {
-    setTop(true);
-    view.innerHTML = `<h1>About & sources</h1><div class="spinner"></div>`;
-    loadLeg().then((L) => {
+    setTop(true); spinner();
+    loadLeg().then((LG) => {
       view.innerHTML = `<h1>About & sources</h1>
         <p class="lead">Officer Traffic Assist v${APP_VERSION}. An unofficial field reference built from WA legislation reprints. Not a WA Police Force product.</p>
         <h2>Legislation loaded</h2>
-        <div class="list">${L.acts.map((a) => `<div class="row"><span class="cite">${esc(a.short)}</span><span class="t">${esc(a.title)}<small>As at ${esc(a.asAt)} · PCO ${esc(a.pco)} · ${a.sections.length} provisions${a.partial ? ' (selected provisions only)' : ''}</small></span></div>`).join('')}</div>
+        <div class="list">${LG.acts.map((a) => `<div class="row"><span class="cite">${esc(a.short)}</span><span class="t">${esc(a.title)}<small>As at ${esc(a.asAt)} · PCO ${esc(a.pco)} · ${a.sections.length} provisions${a.partial ? ' (selected provisions only)' : ''}</small></span></div>`).join('')}</div>
         <h2>How figures were sourced</h2>
-        <div class="card"><div class="cb"><ul class="notes" style="color:inherit">
+        <div class="card"><div class="cb"><ul class="notes ink">
+          <li>Wording and definitions: shown exactly as extracted from the reprint. The “In short” line on each card is a summary; the wording beneath it is the law.</li>
           <li>Penalties: the offence provision in the reprint above. PU converted at $50 (RT(A)A s 7).</li>
-          <li>Infringement (modified) penalties: RT(A)R rr 21–23, or the modified penalty stated in the regulation itself.</li>
-          <li>Demerit points: RT(AD)R rr 65–66. Road Traffic Code points are expressed in the Code itself.</li>
+          <li>Infringement (modified) penalties: RT(A)R rr 21 to 23, or the modified penalty stated in the regulation itself.</li>
+          <li>Demerit points: RT(AD)R rr 65 and 66. Road Traffic Code points are expressed in the Code itself.</li>
           <li>Rego Check Hub links: each jurisdiction’s official public check page.</li></ul></div></div>
         <h2>Licence</h2>
         <p>Legislation text © State of Western Australia, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Text was extracted from the official PDFs and reformatted; tables are flattened. Check currency on <a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">legislation.wa.gov.au</a>.</p>
         <h2>Device</h2>
-        <p>Works offline once loaded. Favourites and recent items are stored on this device only. No answers are sent anywhere.</p>
+        <p>Works offline once loaded. Favourites, recent items and display settings are stored on this device only. No answers are sent anywhere.</p>
         <div class="wf-actions"><button class="btn alt" id="clr">Clear favourites and recents</button><button class="btn alt" id="upd">Check for update</button></div>`;
       $('#clr').addEventListener('click', () => { store.set('favs', []); store.set('recent', []); toast('Cleared'); });
       $('#upd').addEventListener('click', () => { if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then((r) => { if (r) r.update(); toast('Checking…'); setTimeout(() => location.reload(), 1200); }); else location.reload(); });
@@ -491,6 +673,7 @@
   }
   window.addEventListener('hashchange', render);
   render();
+  loadLeg();
 
   /* ── offline ── */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
