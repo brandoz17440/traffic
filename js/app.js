@@ -1,8 +1,9 @@
 /* Officer Traffic Assist: app shell, router and views. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.1.0';
-  const { OFF, POW, PU } = window.LIB;
+  const APP_VERSION = '1.2.0';
+  const { OFF, POW, POL, PU } = window.LIB;
+  const PROC = window.PROC || [];
   const WF = window.WORKFLOWS;
   const S = window.SIGNS;
   const R = window.REFS;
@@ -106,7 +107,7 @@
 
   /* reference context: which Act a bare "s 12" or "r 12" means */
   const UNIT = { rta: 's', rtaa: 's', rtadA: 's', rtva: 's', cia: 's', bail: 's', cc: 's', adr: 'r', rtvr: 'r', rtar: 'r', rtc: 'r' };
-  const CAT = { licence: { s: 'rta', r: 'adr' }, vehicle: { s: 'rtva', r: 'rtvr' }, drink: { s: 'rta', r: 'adr' }, crash: { s: 'rta', r: 'adr' } };
+  const CAT = { licence: { s: 'rta', r: 'adr' }, vehicle: { s: 'rtva', r: 'rtvr' }, drink: { s: 'rta', r: 'adr' }, crash: { s: 'rta', r: 'adr' }, code: { s: 'rta', r: 'rtc' } };
   function ctxFor(ref, cat) { const a = ref.split(':')[0]; const c = Object.assign({}, CAT[cat] || CAT.drink); c[UNIT[a]] = a; return c; }
   const L = (t, ctx) => R.linkify(t, ctx || CAT.drink);
 
@@ -264,13 +265,14 @@
       <h1>Roadside workflows</h1>
       <p class="lead">Answer the prompts. Get offences, sections, penalties and powers from the loaded WA legislation. Tap any section number or defined term to read its exact wording.</p>
       <div class="tiles">${tiles}</div>
+      <h2>Roadside procedures</h2><div class="tools">${PROC.map((p) => `<a class="tool" href="#/proc/${p.id}">${S[p.sign] || ''}<b>${esc(p.title)}</b></a>`).join('')}</div>
       <h2>Tools</h2><div class="tools">${tools}</div>
       <h2>Favourites</h2><div class="list">${f.length ? f.map(item).join('') : '<div class="empty">Tap ☆ on a workflow, offence or section to pin it here.</div>'}</div>
       <h2>Recent</h2><div class="list">${r.length ? r.map(item).join('') : '<div class="empty">Nothing yet.</div>'}</div>
       <p class="foot-note">Unofficial reference tool built from WA legislation reprints. Not a WA Police Force product. Check currency on legislation.wa.gov.au. <a href="#/about">Sources and versions</a>.</p>`;
   }
-  function favHref(x) { return x.type === 'wf' ? `#/wf/${x.id}` : x.type === 'sec' ? secHref(x.id) : `#/off/${x.id}`; }
-  function favTag(x) { return x.type === 'wf' ? 'FLOW' : x.type === 'sec' ? x.id.split(':')[0].toUpperCase() + ' ' + x.id.split(':')[1] : (OFF[x.id] ? OFF[x.id].cite.split(' ').slice(0, 3).join(' ') : 'OFF'); }
+  function favHref(x) { return x.type === 'wf' ? `#/wf/${x.id}` : x.type === 'proc' ? `#/proc/${x.id}` : x.type === 'sec' ? secHref(x.id) : `#/off/${x.id}`; }
+  function favTag(x) { return x.type === 'wf' ? 'FLOW' : x.type === 'proc' ? 'PROC' : x.type === 'sec' ? x.id.split(':')[0].toUpperCase() + ' ' + x.id.split(':')[1] : (OFF[x.id] ? OFF[x.id].cite.split(' ').slice(0, 3).join(' ') : 'OFF'); }
 
   /* ════════ WORKFLOW ════════ */
   function vWorkflow(id) {
@@ -325,8 +327,17 @@
       w.questions.forEach((x) => { if (x.show && !x.show(a)) delete a[x.id]; });
       draw();
     });
+    const visible = () => w.questions.filter((q) => !q.show || q.show(a)).map((q) => q.id).join(',');
     form.addEventListener('input', (e) => {
-      if (e.target.matches('.num')) { a[e.target.dataset.q] = e.target.value; drawResults(); }
+      if (!e.target.matches('.num')) return;
+      const before = visible();
+      a[e.target.dataset.q] = e.target.value;
+      if (visible() === before) { drawResults(); return; }
+      w.questions.forEach((x) => { if (x.show && !x.show(a)) delete a[x.id]; });
+      const qid = e.target.dataset.q;
+      draw();
+      const el = form.querySelector(`.num[data-q="${qid}"]`);
+      if (el) { el.focus(); try { const n = String(el.value).length; el.setSelectionRange(n, n); } catch (err) { /* number inputs refuse selection ranges */ } }
     });
     draw();
   }
@@ -346,6 +357,7 @@
     h += r.off.length ? r.off.map((o) => offCard(o, ctx)).join('') : `<div class="card inf"><div class="cb">${esc(r.none || 'Answer the prompts above.')}</div></div>`;
     if (r.pow && r.pow.length) h += `<div class="res-h"><h2 style="margin:0">Powers</h2><div class="bar"></div></div>` + r.pow.map((p) => powCard(p)).join('');
     if (r.info && r.info.length) h += `<div class="res-h"><h2 style="margin:0">Notes</h2><div class="bar"></div></div><div class="card inf"><div class="cb"><ul class="notes ink">${r.info.map((i) => `<li>${L(i, ctx)}</li>`).join('')}</ul></div></div>`;
+    if (r.pol && r.pol.length) h += `<div class="res-h"><h2 style="margin:0">Policy and practice</h2><div class="bar"></div></div>` + r.pol.map((k) => polCard(POL[k], ctx)).join('');
     return h;
   }
 
@@ -398,7 +410,7 @@
   function offCard(o, wctx) {
     const d = OFF[o.id]; if (!d) return '';
     const ctx = ctxFor(d.ref, d.cat);
-    const mp = o.heavy && d.mpHeavy ? d.mpHeavy : d.mp;
+    const mp = o.mp != null ? o.mp : (o.heavy && d.mpHeavy ? d.mpHeavy : d.mp);
     const mpChip = mp ? `<span class="chip mp">Infringement <b>${mp} PU · ${money(mp)}</b></span><span class="chip">${L(d.mpSrc, ctx)}</span>`
       : d.mpSrc ? `<span class="chip">${L(d.mpSrc, ctx)}</span>` : '';
     const notes = [].concat(o.mpNote ? [o.mpNote] : [], d.notes || []);
@@ -424,6 +436,35 @@
       <div class="cb"><p class="when"><b class="lbl">In short</b> ${L(p.txt, ctx)}</p>${wordingHtml(p.w)}${defsHtml(p.defs)}
       <div class="foot"><a class="lnk" href="${secHref(p.ref)}">Open full ${esc(citeOf(...p.ref.split(':')))}</a></div></div></article>`;
   }
+
+  /* ── policy, procedure and unverified content (28 Weeks) ── */
+  const TAG = {
+    pol: 'WAPOL policy or procedure, copied from 28 Weeks of Legislation. Not legislation.',
+    unv: 'From 28 Weeks of Legislation. Not verified against the legislation loaded in this app.'
+  };
+  const plain = (t) => esc(t);
+  function chkHtml(t, ctx) { return t ? `<div class="chk"><b>Loaded legislation</b> ${L(t, ctx)}</div>` : ''; }
+  function blocksHtml(blocks) {
+    return (blocks || []).map((b) => `${b.h ? `<h4>${esc(b.h)}</h4>` : ''}${b.p ? `<p>${plain(b.p)}</p>` : ''}${b.items ? `<ul class="notes ink">${b.items.map((i) => `<li>${plain(i)}</li>`).join('')}</ul>` : ''}`).join('');
+  }
+  function polCard(e, ctx) {
+    if (!e) return '';
+    const kind = e.kind === 'unv' ? 'unv' : 'pol';
+    return `<article class="card ${kind}"><div class="ch"><span class="cite src">${esc(e.src)}</span><h3>${esc(e.title)}</h3></div>
+      <div class="cb"><p class="poltag">${TAG[kind]}</p>${blocksHtml(e.blocks)}${chkHtml(e.chk, ctx)}</div></article>`;
+  }
+  function scriptCard(sec, ctx) {
+    return `<article class="card pol"><div class="ch"><span class="cite src">${esc(sec.src)}</span><h3>${esc(sec.title)}</h3></div><div class="cb"><p class="poltag">${TAG.pol}</p>
+      ${sec.items.map((it) => `<div class="script"><div class="sh"><b>${esc(it.h)}</b>${it.refs ? `<span>${L(it.refs, ctx)}</span>` : ''}</div><blockquote>${esc(it.text)}</blockquote>${chkHtml(it.chk, ctx)}</div>`).join('')}</div></article>`;
+  }
+  function guideCard(sec, ctx) {
+    return `<article class="card pol"><div class="ch"><span class="cite src">${esc(sec.src)}</span><h3>Field guide</h3></div><div class="cb"><p class="poltag">${TAG.pol}</p>${sec.note ? `<p class="when">${esc(sec.note)}</p>` : ''}
+      ${sec.groups.map((g) => `<h4 class="gh">${esc(g.h)}</h4>${g.rows.map((r) => `<details class="fg${r.chk ? ' flag' : ''}"><summary><span class="fgn">${esc(r.n)}${r.chk ? ' <span class="flagdot" title="Differs from loaded legislation">!</span>' : ''}</span><span class="fgm"><span class="chip">${L(r.leg, ctx)}</span><span class="chip">${esc(r.act)}</span><span class="chip sz ${r.sz === 'Yes' ? 'yes' : 'no'}">Seize: ${esc(r.sz)}</span></span></summary><p>${esc(r.d)}</p>${chkHtml(r.chk, ctx)}</details>`).join('')}`).join('')}</div></article>`;
+  }
+  function factsCard(sec, ctx) {
+    return `<article class="card inf"><div class="ch"><h3>${esc(sec.title)}</h3></div><div class="cb"><ul class="notes ink">${sec.items.map((i) => `<li>${L(i, ctx)}</li>`).join('')}</ul></div></article>`;
+  }
+
   function bindCards(root) {
     $$('[data-favoff]', root).forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.favoff; const on = toggleFav('off', id, OFF[id].title);
@@ -475,6 +516,38 @@
       $$('[data-sz]').forEach((b) => b.addEventListener('click', () => bumpSize(Number(b.dataset.sz))));
       window.scrollTo(0, 0);
     }).catch(() => { view.innerHTML = '<p>Could not load the legislation text. Connect once to cache it for offline use.</p>'; });
+  }
+
+
+  /* ════════ PROCEDURES ════════ */
+  function vProc(id) {
+    setTop(true); spinner();
+    loadLeg().then(() => {
+      if (!id) {
+        view.innerHTML = `<h1>Roadside procedures</h1><p class="lead">Legislation, with WAPOL policy and practice from 28 Weeks of Legislation V17.0 shown separately and labelled.</p>
+          <div class="list">${PROC.map((p) => `<a href="#/proc/${p.id}">${S[p.sign] ? `<span class="li-sign">${S[p.sign]}</span>` : ''}<span class="t"><b>${esc(p.title)}</b><small>${esc(p.sub)}</small></span></a>`).join('')}</div>`;
+        return;
+      }
+      const p = PROC.find((x) => x.id === id);
+      if (!p) return vNotFound();
+      addRecent('proc', id, p.title);
+      const ctx = p.ctx || CAT.drink;
+      const secs = p.sections.map((sec) => {
+        const head = sec.title && sec.t !== 'facts' && sec.t !== 'off' ? `<div class="res-h"><h2 style="margin:0">${esc(sec.title)}</h2><div class="bar"></div></div>` : '';
+        if (sec.t === 'facts') return factsCard(sec, ctx);
+        if (sec.t === 'pow') return head + sec.ids.map((k) => powCard(k)).join('');
+        if (sec.t === 'off') return `<div class="res-h"><h2 style="margin:0">${esc(sec.title)}</h2><div class="bar"></div></div>${sec.lead ? `<p class="lead">${L(sec.lead, ctx)}</p>` : ''}` + sec.ids.map((k) => offCard({ id: k }, ctx)).join('');
+        if (sec.t === 'pol') return polCard(sec, ctx);
+        if (sec.t === 'script') return scriptCard(sec, ctx);
+        if (sec.t === 'guide') return guideCard(sec, ctx);
+        return '';
+      }).join('');
+      view.innerHTML = `<div class="wf-head">${S[p.sign] || ''}<div><h1>${esc(p.title)}</h1><div class="lead" style="margin:0">${esc(p.sub)}</div></div>
+        <button class="star ink" aria-pressed="${isFav('proc', id)}" title="Favourite" data-fav>${isFav('proc', id) ? '★' : '☆'}</button></div>
+        <div class="legend"><span class="lg leg">Red, green, blue cards: legislation</span><span class="lg pol">Brown: WAPOL policy (28 Weeks)</span><span class="lg unv">Grey: not verified</span></div>${secs}`;
+      $('[data-fav]').addEventListener('click', (e) => { const on = toggleFav('proc', id, p.title); e.target.textContent = on ? '★' : '☆'; e.target.setAttribute('aria-pressed', on); });
+      bindCards(view);
+    });
   }
 
   /* ════════ SEARCH ════════ */
@@ -575,7 +648,7 @@
   function vCalc() {
     setTop(true); spinner();
     loadLeg().then(() => {
-      const cats = { licence: 'Driver licence', vehicle: 'Vehicle licence & defects', drink: 'Drink & drug driving', crash: 'Dangerous driving & crashes' };
+      const cats = { licence: 'Driver licence', vehicle: 'Vehicle licence & defects', drink: 'Drink & drug driving', crash: 'Dangerous driving & crashes', code: 'Road Traffic Code' };
       const opts = Object.entries(cats).map(([c, l]) => `<optgroup label="${l}">${Object.entries(OFF).filter(([, d]) => d.cat === c).map(([id, d]) => `<option value="${id}">${esc(d.cite)}: ${esc(d.title)}</option>`).join('')}</optgroup>`).join('');
       view.innerHTML = `<h1>Penalty calculator</h1>
         <p class="lead">1 penalty unit (PU) = $${PU} (${L('RT(A)A s 7')}).</p>
@@ -639,7 +712,8 @@
           <li>Penalties: the offence provision in the reprint above. PU converted at $50 (RT(A)A s 7).</li>
           <li>Infringement (modified) penalties: RT(A)R rr 21 to 23, or the modified penalty stated in the regulation itself.</li>
           <li>Demerit points: RT(AD)R rr 65 and 66. Road Traffic Code points are expressed in the Code itself.</li>
-          <li>Rego Check Hub links: each jurisdiction’s official public check page.</li></ul></div></div>
+          <li>Rego Check Hub links: each jurisdiction’s official public check page.</li>
+          <li>Policy and practice: copied from 28 Weeks of Legislation V17.0 (04/11/2026) with its page, in brown cards marked as policy. These are not legislation. Content that relies on instruments not loaded here sits in grey cards marked “Not verified”. Where the loaded legislation differs, the card shows a “Loaded legislation” note.</li></ul></div></div>
         <h2>Licence</h2>
         <p>Legislation text © State of Western Australia, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Text was extracted from the official PDFs and reformatted; tables are flattened. Check currency on <a href="https://www.legislation.wa.gov.au" target="_blank" rel="noopener">legislation.wa.gov.au</a>.</p>
         <h2>Device</h2>
@@ -664,6 +738,7 @@
       case 'off': return vOffence(parts[1]);
       case 'sec': return vSection(parts[1], parts.slice(2).join('/'));
       case 'search': return vSearch(qs ? new URLSearchParams(qs).get('q') : '');
+      case 'proc': return vProc(parts[1]);
       case 'rego': return vRego();
       case 'calc': return vCalc();
       case 'classes': return vClasses();

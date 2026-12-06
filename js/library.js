@@ -37,9 +37,10 @@
       title: 'Driving while refused, disqualified, cancelled, suspended or interlock-restricted',
       when: 's 49(3)(a) applied and refused; (b) disqualified (not fines enforcement); (ca) held a licence that ceased other than by surrender, expiry or fines enforcement; (c) authority to drive suspended (not fines enforcement); (da) alcohol offender prescribed by RT(AD)R r 69B.',
       pen: [
-        { l: 'First offence', min: 8, max: 40, imp: 'up to 12 months' },
-        { l: 'Subsequent offence', min: 20, max: 80, imp: 'up to 18 months', disq: 'mandatory 9 months – 3 years (cumulative, s 49(8))' }
+        { l: 'First offence', min: 8, max: 40, imp: 'up to 12 months', disq: 'mandatory 9 months – 3 years' },
+        { l: 'Subsequent offence', min: 20, max: 80, imp: 'up to 18 months', disq: 'mandatory 9 months – 3 years' }
       ],
+      disqAll: 'The court must disqualify for 9 months to 3 years on a first or subsequent offence (closing words of s 49(1) penalty (c)); cumulative on other disqualification or suspension (s 49(8)).',
       mp: null, mpSrc: 'Not infringeable: the RT(A)R r 23 entry for s 49(1) excludes cases where s 49(3) applies',
       arrest: 'Arrest without warrant (s 49(3)).',
       impound: 'Impounding offence (driver’s licence): seize and impound within 28 days unless impracticable; 28-day period (s 79A). Court may impound up to 3 months if convicted of a previous impounding offence (driver’s licence) within 3 years (s 80B).',
@@ -240,13 +241,14 @@
       title: 'Driving under the influence of alcohol, or of drugs',
       when: 'Drives or attempts to drive while under the influence of alcohol, or of drugs, to such an extent as to be incapable of having proper control. A BAC of 0.15 or above is deemed under the influence (s 63(5)).',
       pen: [
-        { l: 'First offence', min: 34, max: 75, disq: 'not less than 10 months' },
+        { l: 'First offence', min: 34, max: 75, disq: 'not less than 10 months', note: '(no prior s 64 or 64B(3) conviction: s 63(1) penalty (c))' },
+        { l: 'First offence, prior s 64', min: 48, max: 75, disq: 'not less than the s 64 minimum for a BAC above 0.14', note: '(s 63(1)(a) only: penalty (a))' },
+        { l: 'First offence, prior s 64B(3)', min: 54, max: 75, disq: 'not less than the s 64B(3) minimum for a BAC above 0.14', note: '(s 63(1)(a) only: penalty (b))' },
         { l: 'Second offence', min: 63, max: 105, imp: 'or 9 months', disq: 'not less than 30 months' },
         { l: 'Subsequent offence', min: 63, max: 150, imp: 'or 18 months', disq: 'permanent' }
       ],
       arrest: 'Arrest without warrant (s 63(3A)).',
       notes: [
-        'First offence under (1)(a) with a prior s 64 conviction: 48–75 PU; prior s 64B(3): 54–75 PU, with disqualification set by reference to s 64 / s 64B(3) above 0.14.',
         'Prior s 63(2), 64AB, 67, 67AA or 67AD(6) count as prior s 63(1) offences (s 63(1A)).',
         'If charged while in custody: tell the person of the right to a medical practitioner and to contact a legal practitioner and another person (s 63(4)–(4b)).',
         'Alternative convictions available under s 63(6).'
@@ -258,12 +260,14 @@
       title: 'Driving under the influence of alcohol and a drug',
       when: 'Drives or attempts to drive while under the influence of alcohol and a drug to such an extent as to be incapable of having proper control.',
       pen: [
-        { l: 'First offence', min: 41, max: 113, disq: 'not less than 15 months' },
+        { l: 'First offence', min: 41, max: 113, disq: 'not less than 15 months', note: '(no prior s 64 or 64B(3) conviction: penalty (c))' },
+        { l: 'First offence, prior s 64', min: 48, max: 113, disq: 'not less than the s 64 minimum for a BAC above 0.14', note: '(penalty (a))' },
+        { l: 'First offence, prior s 64B(3)', min: 72, max: 113, disq: 'not less than the s 64B(3) minimum for a BAC above 0.14', note: '(penalty (b))' },
         { l: 'Second offence', min: 95, max: 158, imp: 'or 9 months', disq: 'not less than 42 months' },
         { l: 'Subsequent offence', min: 95, max: 225, imp: 'or 18 months', disq: 'permanent' }
       ],
       arrest: 'Arrest without warrant (s 63(3A)).',
-      notes: ['First offence with a prior s 64 conviction: 48–113 PU; prior s 64B(3): 72–113 PU (s 63(2) penalty (a)–(b)).']
+      notes: ['Prior s 64AB, 67, 67AA or 67AD(6) convictions count as prior s 63(2) offences (s 63(3)).']
     },
     rta64: {
       w: [["rta:64", "(1)"]], defs: ["bac"],
@@ -724,7 +728,138 @@
         { l: 'Failing to stop while escaping pursuit', min: 100, imp: 'up to 2 years', disq: 'not less than 2 years' }
       ],
       mp: 12, mpSrc: 'RT(A)R r 21'
+    },
+    /* ───── Road Traffic Code 2000 ───── */
+    rtc265: {
+      w: [["rtc:265", "(2)"], ["rtc:265", "(1)"], ["rtc:265", "(3)"]], defs: ["phoneTerms", "restrictedArea", "holiday"],
+      ref: 'rtc:265', cite: 'RTC r 265(2)', cat: 'code',
+      title: 'Using a mobile phone while driving: audio call',
+      when: 'Uses a mobile phone for an audio call while the vehicle is moving, or stationary but not parked, outside the exceptions in r 265(2)(a)–(c).',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 10, mpSrc: 'RTC r 265(2); RT(A)R r 24',
+      dp: { n: 3, hol: 6, src: 'RTC r 265(2); RT(AD)R r 65(3)' },
+      notes: ['A subsequent offence is any prior offence against the Code (r 9(3)).']
+    },
+    rtc265_2A: {
+      w: [["rtc:265", "(2A)"], ["rtc:265", "(2)"], ["rtc:265", "(1)"]], defs: ["phoneTerms", "holiday"],
+      ref: 'rtc:265', cite: 'RTC r 265(2), (2A)', cat: 'code',
+      title: 'Using a mobile phone while driving: text, email, video, photo or other non-audio use',
+      when: 'Uses a mobile phone, other than for an audio call, while the vehicle is moving, or stationary but not parked, outside the exceptions in r 265(2)(a)–(c).',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 20, mpSrc: 'RTC r 265(2A); RT(A)R r 24',
+      dp: { n: 4, hol: 8, src: 'RTC r 265(2A); RT(AD)R r 65(3)' }
+    },
+    rtc264: {
+      w: [["rtc:264", "(1)"], ["rtc:264", "(2)"], ["rtc:264", "(3)"]], defs: ["driversAid"],
+      ref: 'rtc:264', cite: 'RTC r 264(1)', cat: 'code',
+      title: 'Screen visible to the driver, or likely to distract another driver',
+      when: 'Drives while a television receiver or visual display unit operates and part of the image is visible to the driver from the normal driving position, or is likely to distract another driver, with the vehicle moving or stationary but not parked.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 6, mpSrc: 'RTC r 264(1); RT(A)R r 24',
+      dp: { n: 3, src: 'RTC r 264(1); RT(AD)R r 65(3)' }
+    },
+    rtc232: {
+      w: [["rtc:232", ""], ["rtc:235A", "(2)"]], defs: ["seatbeltExempt", "holiday"],
+      ref: 'rtc:232', cite: 'RTC r 232(2)', cat: 'code',
+      title: 'Driver not wearing a seatbelt',
+      when: 'Driver of a motor vehicle that is moving, or stationary but not parked, whose seating position is fitted (or required to be fitted) with a seatbelt, not wearing it properly adjusted and securely fastened, other than when reversing or exempt under r 235.',
+      pen: [{ l: 'First offence', min: 11, max: 56 }, { l: 'Subsequent offence', min: 11, max: 84 }], penSrc: 'RTC r 9(1A)',
+      mp: 11, mpSrc: 'RTC r 235A(2) (no unrestrained passengers)',
+      dp: { n: 4, hol: 8, src: 'RTC r 235A(2)' }
+    },
+    rtc232_232A: {
+      w: [["rtc:235A", "(2)"], ["rtc:232A", ""], ["rtc:232", "(2)"], ["rtc:234", ""]], defs: ["unrestrained", "childRestraint", "seatbeltExempt", "holiday"],
+      ref: 'rtc:235A', cite: 'RTC r 232(2) with r 232A(1)', cat: 'code',
+      title: 'Driver not wearing a seatbelt, with unrestrained passengers',
+      when: 'Driver not wearing a seatbelt, and one or more passengers not restrained as r 233 or r 234 requires.',
+      pen: [{ l: 'First offence', max: 56, note: 'minimum: the modified penalty (r 9(1A)(a))' }, { l: 'Subsequent offence', max: 84, note: 'minimum: the modified penalty (r 9(1A)(b))' }], penSrc: 'RTC r 9(1A)',
+      mp: null, mpSrc: 'RTC r 235A(2): 12 / 14 / 16 / 18 PU for 1 / 2 / 3 / 4 or more unrestrained passengers',
+      dp: { n: 4, hol: 8, src: 'RTC r 235A(2)' },
+      notes: ['r 232A(1) does not apply to the driver of a motor cycle.']
+    },
+    rtc232A: {
+      w: [["rtc:232A", ""], ["rtc:235A", "(3)"], ["rtc:234", ""]], defs: ["unrestrained", "childRestraint", "seatbeltExempt", "ptv", "holiday"],
+      ref: 'rtc:232A', cite: 'RTC r 232A(1)', cat: 'code',
+      title: 'Driver not ensuring passengers are restrained',
+      when: 'Driver (wearing a seatbelt) of a motor vehicle other than a motor cycle fails to ensure each passenger complies with r 233 or r 234.',
+      pen: [{ l: 'First offence', max: 56, note: 'minimum: the modified penalty (r 9(1A)(a))' }, { l: 'Subsequent offence', max: 84, note: 'minimum: the modified penalty (r 9(1A)(b))' }], penSrc: 'RTC r 9(1A)',
+      mp: null, mpSrc: 'RTC r 235A(3): 11 / 12 / 14 / 16 PU for 1 / 2 / 3 / 4 or more unrestrained passengers',
+      dp: { n: 4, hol: 8, src: 'RTC r 235A(3)' },
+      notes: ['Defence: the passenger was 16 or older and the vehicle was a passenger transport vehicle (r 232A(2)).']
+    },
+    rtc233: {
+      w: [["rtc:233", ""]], defs: ["seatbeltExempt"],
+      ref: 'rtc:233', cite: 'RTC r 233(2)', cat: 'code',
+      title: 'Passenger aged 16 or over not wearing a seatbelt',
+      when: 'Passenger who has reached 16 years, in a motor vehicle that is moving or stationary but not parked, not in a seating position fitted with a seatbelt, sharing a seating position, or not wearing the seatbelt properly adjusted and securely fastened. The passenger commits this offence.',
+      pen: [{ l: 'First offence', min: 11, max: 56 }, { l: 'Subsequent offence', min: 11, max: 84 }], penSrc: 'RTC r 9(1A)',
+      mp: 11, mpSrc: 'RTC r 233(2); RT(A)R r 24',
+      notes: ['r 233 states a modified penalty and no points.', 'A passenger in a passenger transport vehicle, bus or tow truck may hold a child under 1 on their lap in the limited cases in r 233(2A).']
+    },
+    rtc210B: {
+      w: [["rtc:210B", ""]], defs: ["erd"],
+      ref: 'rtc:210B', cite: 'RTC r 210B(1)', cat: 'code',
+      title: 'Electric rideable device on a carriageway with a speed limit over 50 km/h',
+      when: 'Rides an electric rideable device on a carriageway with a speed limit exceeding 50 km/h, other than crossing by the shortest safe route or avoiding an obstruction.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: null, mpSrc: 'RTC r 210B(1): 10 PU where the limit exceeds 70 km/h; 2 PU in any other case',
+      notes: ['Not a demerit point offence (RT(AD)R r 65(4)).']
+    },
+    rtc15_2: {
+      w: [["rtc:15", "(2)"]], defs: ["erd"],
+      ref: 'rtc:15', cite: 'RTC r 15(2)', cat: 'code',
+      title: 'Electric rideable device over 25 km/h on a carriageway, bicycle path or shared path',
+      when: 'Rides an electric rideable device on a carriageway, bicycle path or shared path at a speed exceeding 25 km/h.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 2, mpSrc: 'RTC r 15(2); RT(A)R r 24',
+      notes: ['Not a demerit point offence (RT(AD)R r 65(4)).']
+    },
+    rtc15_3: {
+      w: [["rtc:15", "(3)"]], defs: ["erd"],
+      ref: 'rtc:15', cite: 'RTC r 15(3)', cat: 'code',
+      title: 'Electric rideable device over 10 km/h on a footpath',
+      when: 'Rides an electric rideable device on a footpath (other than a bicycle path or shared path) at a speed exceeding 10 km/h.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 2, mpSrc: 'RTC r 15(3); RT(A)R r 24',
+      notes: ['Not a demerit point offence (RT(AD)R r 65(4)).']
+    },
+    rtc228: {
+      w: [["rtc:228", "(2)"]], defs: ["erd"],
+      ref: 'rtc:228', cite: 'RTC r 228(2)', cat: 'code',
+      title: 'Rider under 16 on an electric rideable device with the motor engaged',
+      when: 'A person under 16 rides an electric rideable device with its motor, or any of its motors, engaged.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 1, mpSrc: 'RTC r 228(2); RT(A)R r 24',
+      notes: ['Not a demerit point offence (RT(AD)R r 65(4)).', 'WAPOL policy (28 Weeks V17.0 p 275): do not issue an infringement notice where the offender is under 16.']
+    },
+    rtc223B: {
+      w: [["rtc:223B", "(2)"], ["rtc:223B", "(3)"]], defs: ["erd"],
+      ref: 'rtc:223B', cite: 'RTC r 223B(2)', cat: 'code',
+      title: 'Electric rideable device rider without a helmet',
+      when: 'Rides an electric rideable device on a road or path without a protective helmet (bicycle or motor cycle) securely fastened, unless a religious or cultural headdress or a written CEO medical exemption applies.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 1, mpSrc: 'RTC r 223B(2); RT(A)R r 24',
+      notes: ['Not a demerit point offence (RT(AD)R r 65(4)).']
+    },
+    rtc212: {
+      w: [["rtc:212", "(5)"]], defs: ["erd"],
+      ref: 'rtc:212', cite: 'RTC r 212(5)', cat: 'code',
+      title: 'Passenger or animal carried on an electric rideable device',
+      when: 'The rider of an electric rideable device carries a passenger or animal on it.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 1, mpSrc: 'RTC r 212(5); RT(A)R r 24',
+      notes: ['Not a demerit point offence (RT(AD)R r 65(4)).']
+    },
+    rtc229: {
+      w: [["rtc:229", ""]], defs: ["erd"],
+      ref: 'rtc:229', cite: 'RTC r 229', cat: 'code',
+      title: 'Bicycle or electric rideable device: under the influence, reckless or careless',
+      when: 'On a road or path, rides a bicycle or electric rideable device while under the influence of alcohol, drugs or both to the extent of being incapable of proper control, or recklessly or without due care and attention.',
+      pen: [{ l: 'First offence', max: 64 }, { l: 'Subsequent offence', max: 96 }], penSrc: 'RTC r 9(2)',
+      mp: 2, mpSrc: 'RTC r 229; RT(A)R r 24',
+      notes: ['Not a demerit point offence when committed on an electric rideable device (RT(AD)R r 65(4)).']
     }
+
   };
 
   const POW = {
@@ -751,11 +886,50 @@
     rta66D: { w: [["rta:66D", "(1)"], ["rta:66D", "(3)"]], defs: ["pid"], ref: 'rta:66D', cite: 'RTA s 66D / 66E', title: 'Oral fluid sample for analysis', txt: 'Where the preliminary oral fluid test indicates an illicit drug, or is refused: require an oral fluid sample for drug testing, to accompany and wait. Not within 4 hours limit or where physically incapable (s 66D(3)). Blood instead: s 66E.' },
     rta71B: { w: [["rta:71B", "(1)"]], defs: [], ref: 'rta:71B', cite: 'RTA s 71B', title: 'Take the keys', txt: 'On suspicion of a s 63–64C offence: require immediate hand-over of all vehicle keys to you, or to a responsible authorised companion. Secure or move the vehicle. Return on request to an entitled, authorised and responsible person (may breath test them first).' },
     rta71BA: { w: [["rta:71BA", "(1)"]], defs: ["pid"], ref: 'rta:71BA', cite: 'RTA s 71BA', title: '24-hour driving prohibition notice', txt: 'Personally give a 24-hour prohibition notice where an oral fluid test indicates a prescribed illicit drug (s 66D(4)(b)), specified preliminary test circumstances apply, or the person refuses or fails a s 66C, 66D or 66E test.' },
+    rta71E: { w: [["rta:71E", "(1)"], ["rta:71D", ""]], defs: [], ref: 'rta:71E', cite: 'RTA s 71D / 71E', title: 'Disqualification notice: effect and revocation', txt: 'The person is disqualified for the period in the notice unless revoked, concurrent with any other disqualification (s 71D). Revoke immediately where the breath equipment was faulty, no charge is laid within 1 month after the notice, or the charge is discontinued; notify the person and the CEO (s 71E).' },
     rta71C: { w: [["rta:71C", "(1)"], ["rta:71C", "(2)"], ["rta:71C", "(6)"]], defs: [], ref: 'rta:71C', cite: 'RTA s 71C', title: 'Two-month disqualification notice', txt: 'Following breath or blood analysis suggesting s 63 or 0.08 or above, or suspected s 67 or 67AD(4)/(6): personally give a disqualification notice of 2 months. Must be within 10 days (s 71C(6)). Record the time given and expiry; send particulars to the CEO.' },
     rta_dd_arrest: { w: [["rta:63", "(3A)"], ["rta:64", "(1)"], ["rta:64AB", "(1)"], ["rta:64B", "(6)"], ["rta:67", "(3A)"], ["rta:67AA", "(2)"], ["rta:67AB", "(2)"]], defs: [], ref: 'rta:64', cite: 'RTA ss 63(3A), 64(1), 64AB(1), 64B(6), 67(3A), 67AA(2), 67AB(2)', title: 'Arrest without warrant (drink and drug)', txt: 'Each of these offences carries its own power to arrest without warrant.' },
     rta57: { w: [["rta:57", "(1)"]], defs: [], ref: 'rta:57', cite: 'RTA s 57', title: 'Require the owner to help identify the driver', txt: 'Where use of a vehicle caused death or bodily harm, require the responsible person, or anyone entrusted with the vehicle, to give information that may identify the driver.' },
     rta49AB: { w: [["rta:49AB", "(1)"]], defs: ["aggravation"], ref: 'rta:49AB', cite: 'RTA s 49AB', title: 'Circumstances of aggravation', txt: 'Unlawful use without consent; never held a licence; licence refused, disqualified, cancelled or suspended (s 49(3) categories); wrong class; extraordinary licence breach; 30 km/h or more over the limit; escaping police pursuit.' }
   };
 
-  window.LIB = { OFF, POW, PU: 50 };
+
+  /* WAPOL policy and procedure, and 28 Weeks notes that rely on instruments not loaded.
+     kind: 'pol' (policy or procedure) or 'unv' (not verified against the loaded legislation).
+     Text copied from 28 Weeks of Legislation V17.0 (04/11/2026), with the page cited. */
+  const POL = {
+    tin: {
+      kind: 'pol', src: '28 Weeks V17.0 pp 275–276', title: 'Infringement notices',
+      blocks: [
+        { h: 'Do not issue infringement notices where', items: [
+          'In the opinion of the member, an infringement notice would not meet the circumstances of the case.',
+          'Speeding is based on estimated speed.',
+          'There is any doubt as to the appropriate charge.',
+          'The alleged offence results in a crash involving serious injury or death.',
+          'The offender is under 16 years of age.',
+          'An offence for which an infringement notice may be issued is committed at the same time as another offence for which an infringement notice may not be issued.',
+          'No more than two infringement notices should be issued to a person at the same time.'] },
+        { h: 'Cancelling an infringement notice', p: 'Do not alter or issue an infringement notice when an error of any kind is made during completion.', items: [
+          'Cancel the notice by leaving all four Parts in the book and inscribing the word "cancelled" on each Part with a brief reason for the cancellation.',
+          'Issue the next notice in sequence to the offender.',
+          'Sign across cancelled infringement.',
+          'Record the number of the new notice issued and/ or the reason for cancellation on the cancelled notice, including the new TIN number or brief number if applicable.',
+          'Have the cancelled notice endorsed by an NCO or supervisor.',
+          'Ensure Parts "A", "B" and "C" are secured together.',
+          'Enter cancelled notice(s) on an Infringement Security Sheet (M3)'] },
+        { h: 'Motorist refuses to accept an infringement notice', items: [
+          'Cancel notices as instructed above when a person refuses to accept a notice.',
+          'Submit a brief and record the fact that the accused refused to accept a TIN on the brief'] },
+        { h: 'Motorist destroys an infringement notice', p: 'Submit Part "A" in the normal manner when a person destroys or disposes of the notice issued.' },
+        { h: 'Motorist requests demerit points', p: 'Members should refrain from speculating or being drawn into discussion regarding the total number of demerit points allocated against a person. Where a member is unsure of the points applicable, they should leave the courtesy demerit advice box accordingly and advise the offender that there may be demerit points involved. If a person inquires on the number of demerit points recorded against their name, their inquiry should be directed to the Department of Transport' }
+      ]
+    },
+    erdNot: {
+      kind: 'unv', src: '28 Weeks V17.0 p 278', title: 'Device outside the electric rideable device definition',
+      blocks: [{ p: 'These devices are governed by their own Regulations within the Road Traffic Code. If a device exceeds any of the above restrictions, it is an unlicensed motor vehicle and not an ERD.' }],
+      chk: 'Loaded RT(V)R r 15(2)(e) exempts a motorised scooter or electric rideable device from vehicle licensing. Whether a given device is a motor vehicle turns on the RT(A)A s 4 definition; the app has not tested the 28 Weeks statement against specific devices.'
+    }
+  };
+
+  window.LIB = { OFF, POW, POL, PU: 50 };
 })();

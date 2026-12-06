@@ -42,6 +42,22 @@
     calc: `<svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="45" fill="#fff" stroke="#c8102e" stroke-width="9"/>
       <text x="50" y="62" font-family="Arial Narrow, Arial, sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="#111">PU</text></svg>`,
+    code: `<svg class="sign" viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="12" y="12" width="76" height="76" rx="8" fill="#111"/>
+      <rect x="16" y="16" width="68" height="68" rx="5" fill="#fff"/>
+      <rect x="38" y="24" width="24" height="44" rx="4" fill="#111"/>
+      <rect x="41" y="29" width="18" height="30" rx="1.5" fill="#fff"/>
+      <circle cx="50" cy="63.5" r="2.2" fill="#fff"/>
+      <circle cx="50" cy="46" r="27" fill="none" stroke="#c8102e" stroke-width="6"/>
+      <path d="M31 27l38 38" stroke="#c8102e" stroke-width="6" stroke-linecap="round"/>
+      <rect x="26" y="74" width="48" height="6" rx="3" fill="#111"/></svg>`,
+    proc: `<svg class="sign" viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="10" y="14" width="80" height="72" rx="8" fill="#00703c"/>
+      <rect x="14" y="18" width="72" height="64" rx="6" fill="none" stroke="#fff" stroke-width="2.5"/>
+      <rect x="30" y="26" width="40" height="50" rx="4" fill="#fff"/>
+      <rect x="40" y="21" width="20" height="10" rx="3" fill="#ffd100" stroke="#111" stroke-width="1.5"/>
+      <path d="M36 42l4 4 7-8M36 55l4 4 7-8M36 68l4 4 7-8" fill="none" stroke="#00703c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M52 43h12M52 56h12M52 69h12" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>`,
     classes: `<svg viewBox="0 0 100 100" aria-hidden="true">
       <rect x="6" y="16" width="52" height="52" rx="5" fill="#ffd100" stroke="#111" stroke-width="3"/>
       <text x="32" y="58" font-family="Arial, sans-serif" font-size="42" font-weight="700" text-anchor="middle" fill="#111">L</text>

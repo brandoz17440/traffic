@@ -396,5 +396,115 @@
     }
   };
 
-  window.WORKFLOWS = [licence, vehicle, drink, crash];
+  /* ───────────── 5. ROAD TRAFFIC CODE ───────────── */
+  const code = {
+    id: 'code', title: 'Road Traffic Code', sub: 'Mobile phones, seatbelts, e-rideables, infringement notices', sign: 'code',
+    questions: [
+      { id: 'topic', q: 'What are you dealing with?', type: 'many', opts: [
+        ['phone', 'Mobile phone or screen'], ['belt', 'Seatbelts and child restraints'], ['erd', 'Electric rideable device (e-scooter, e-skateboard)'], ['tin', 'Issuing an infringement notice']
+      ] },
+      { id: 'moving', q: 'Was the vehicle moving, or stationary but not parked?', type: 'one', show: (a) => has(a.topic, 'phone'),
+        opts: [['yes', 'Yes'], ['parked', 'No: parked']] },
+      { id: 'phoneHow', defs: ['phoneTerms', 'restrictedArea', 'driversAid'], q: 'How was the phone being used?', type: 'one', show: (a) => has(a.topic, 'phone') && a.moving === 'yes',
+        opts: [
+          ['held', 'Held, or resting on the driver’s body', 'not in a pocket or worn pouch'],
+          ['touch', 'Not held, but the driver pressed or manipulated the phone', 'outside a mounted audio call'],
+          ['mountAudio', 'Audio call with the phone in a mounting fixed to the vehicle', 'r 265(2)(a)(i)'],
+          ['freeAudio', 'Audio call, phone not mounted, not held and not touched', 'r 265(2)(a)(ii)'],
+          ['aid', 'Display used as a driver’s aid under r 264, not touched', 'r 265(2)(b)'],
+          ['ondemand', 'On-demand vehicle booking, phone mounted, outside a restricted area, safe', 'r 265(2)(c)'],
+          ['none', 'No phone use']
+        ] },
+      { id: 'phoneUse', q: 'What was the phone used for?', type: 'one', show: (a) => has(a.topic, 'phone') && a.moving === 'yes' && (a.phoneHow === 'held' || a.phoneHow === 'touch'),
+        opts: [['audio', 'Audio call only'], ['other', 'Text, email, video call or message, photo, video, or any other non-audio use', 'r 265(2A)']] },
+      { id: 'vdu', defs: ['driversAid'], q: 'Was a screen (TV or display unit) image visible to the driver, or likely to distract another driver?', type: 'one', show: (a) => has(a.topic, 'phone') && a.moving === 'yes',
+        opts: [['no', 'No'], ['exempt', 'Yes, but an exception in r 264(2) applies', 'integrated or mounted driver’s aid, bus sign, taxi work information, police or emergency unit'], ['yes', 'Yes: no exception']] },
+      { id: 'vtype', defs: ['ptv'], q: 'Vehicle type', type: 'one', show: (a) => has(a.topic, 'belt'),
+        opts: [['mv', 'Motor vehicle (not a motor cycle)'], ['ptv', 'Passenger transport vehicle (taxi, bus or other passenger service)'], ['mc', 'Motor cycle']] },
+      { id: 'driverBelt', defs: ['seatbeltExempt'], q: 'Was the driver wearing a seatbelt, properly adjusted and securely fastened?', type: 'one', show: (a) => has(a.topic, 'belt'),
+        opts: [['yes', 'Yes'], ['no', 'No'], ['exempt', 'No, but reversing, or exempt under r 235'], ['nobelt', 'Driver’s seat not fitted (and not required to be fitted) with a seatbelt']] },
+      { id: 'unr', defs: ['unrestrained', 'childRestraint'], q: 'How many passengers were unrestrained?', help: 'Count passengers 16 or older not wearing a belt, and passengers under 16 not restrained as r 234 requires (including a child under 7 in the front row contrary to r 234(5)–(6)).', type: 'num', step: 1, min: 0, max: 20, show: (a) => has(a.topic, 'belt') && a.vtype && a.vtype !== 'mc' },
+      { id: 'adultUnr', q: 'Of those, how many are 16 or older?', type: 'num', step: 1, min: 0, max: 20, show: (a) => has(a.topic, 'belt') && a.vtype && a.vtype !== 'mc' && Number(a.unr) > 0 },
+      { id: 'erdOk', defs: ['erd', 'motorisedScooter'], q: 'Is it an electric rideable device under r 3A?', help: 'Single-person scooter, skateboard or similar with an electric motor and an effective stopping system; not capable of over 25 km/h on the motor alone; no more than 1250 mm long, 700 mm wide, 1350 mm high and 25 kg unladen (unless approved). Not a motorised scooter, a vehicle with pedals, a motorised wheelchair, an electric personal transporter or a wheeled toy.', type: 'one', show: (a) => has(a.topic, 'erd'),
+        opts: [['yes', 'Yes'], ['no', 'No: exceeds a r 3A limit, or is excluded']] },
+      { id: 'erdWhere', q: 'Where was it ridden?', type: 'one', show: (a) => has(a.topic, 'erd') && a.erdOk === 'yes',
+        opts: [['foot', 'Footpath (not a bicycle or shared path)'], ['path', 'Bicycle path or shared path'], ['cw50', 'Carriageway, speed limit 50 km/h or less'], ['cw70', 'Carriageway, limit over 50 and up to 70 km/h'], ['cw70p', 'Carriageway, limit over 70 km/h']] },
+      { id: 'erdCross', q: 'Was the rider only crossing the carriageway by the shortest safe route, or avoiding an obstruction?', type: 'one', show: (a) => has(a.topic, 'erd') && a.erdOk === 'yes' && (a.erdWhere === 'cw70' || a.erdWhere === 'cw70p'),
+        opts: [['no', 'No'], ['yes', 'Yes', 'r 210B(3)–(4)']] },
+      { id: 'erdSpeed', q: 'Speed over the limit for that place?', help: 'Footpath: 10 km/h. Carriageway, bicycle path or shared path: 25 km/h (r 15).', type: 'one', show: (a) => has(a.topic, 'erd') && a.erdOk === 'yes' && !!a.erdWhere,
+        opts: [['no', 'No'], ['yes', 'Yes']] },
+      { id: 'erdIssues', q: 'Any of these?', type: 'many', show: (a) => has(a.topic, 'erd') && a.erdOk === 'yes',
+        opts: [
+          ['u16', 'Rider under 16 with the motor engaged'],
+          ['helmet', 'No helmet securely fastened', 'no religious headdress or CEO medical exemption'],
+          ['pass', 'Carrying a passenger or animal'],
+          ['control', 'Under the influence (incapable of proper control), reckless, or without due care']
+        ] },
+      { id: 'holiday', defs: ['holiday'], q: 'Holiday period?', type: 'one', show: (a) => has(a.topic, 'phone') || has(a.topic, 'belt'),
+        opts: [['no', 'No'], ['yes', 'Yes']] }
+    ],
+    assess(a) {
+      const r = { off: [], pow: [], info: [], pol: [] };
+      const hol = a.holiday === 'yes';
+      if (!a.topic || !a.topic.length) { r.none = 'Choose what you are dealing with.'; return r; }
+
+      if (has(a.topic, 'phone')) {
+        if (a.moving === 'parked') r.info.push('Parked: r 265(2) and r 264(1) apply only while the vehicle is moving, or stationary but not parked.');
+        if (a.moving === 'yes') {
+          if (a.phoneHow === 'held' || a.phoneHow === 'touch') {
+            if (a.phoneUse === 'other') r.off.push({ id: 'rtc265_2A', why: 'Non-audio use: r 265(2A) points and modified penalty.', hol });
+            else if (a.phoneUse === 'audio') r.off.push({ id: 'rtc265', why: a.phoneHow === 'held' ? 'Phone held during an audio call.' : 'Phone pressed or manipulated during an audio call, not mounted.', hol });
+          }
+          const ex = { mountAudio: 'r 265(2)(a)(i)', freeAudio: 'r 265(2)(a)(ii)', aid: 'r 265(2)(b)', ondemand: 'r 265(2)(c)' }[a.phoneHow];
+          if (ex) r.info.push(`Exception ${ex} applies: no offence under r 265(2) for this use.`);
+          if (a.vdu === 'yes') r.off.push({ id: 'rtc264', why: 'Screen image visible to the driver, or likely to distract another driver.' });
+          if (a.vdu === 'exempt') r.info.push('r 264(2) exception applies to the screen.');
+        }
+      }
+
+      if (has(a.topic, 'belt') && a.vtype) {
+        const n = Math.max(0, Math.floor(Number(a.unr) || 0));
+        const adults = Math.min(n, Math.max(0, Math.floor(Number(a.adultUnr) || 0)));
+        const kids = n - adults;
+        const driverNot = a.driverBelt === 'no';
+        if (a.vtype === 'mc') {
+          r.info.push('r 232A(1) does not apply to the driver of a motor cycle.');
+          if (driverNot) r.off.push({ id: 'rtc232', why: 'Driver not wearing a seatbelt in a seating position fitted with one.', hol });
+        } else {
+          const count = a.vtype === 'ptv' ? kids : n;
+          const label = count >= 4 ? '4 or more' : String(count);
+          if (a.vtype === 'ptv' && adults > 0) r.info.push(`${adults} unrestrained passenger${adults > 1 ? 's' : ''} aged 16 or older left out of the driver’s count: the driver has a defence for a passenger aged 16 or older in a passenger transport vehicle (r 232A(2)).`);
+          if (driverNot && count === 0) r.off.push({ id: 'rtc232', why: 'Driver not wearing a seatbelt; no unrestrained passengers counted.', hol });
+          if (driverNot && count > 0) r.off.push({ id: 'rtc232_232A', why: `Driver not wearing a seatbelt, ${label} unrestrained passenger${count > 1 ? 's' : ''} counted.`, mp: [12, 14, 16, 18][Math.min(count, 4) - 1], hol });
+          if (!driverNot && count > 0) r.off.push({ id: 'rtc232A', why: `${label} unrestrained passenger${count > 1 ? 's' : ''} counted; driver wearing a seatbelt or not required to.`, mp: [11, 12, 14, 16][Math.min(count, 4) - 1], hol });
+          if (adults > 0) r.off.push({ id: 'rtc233', why: `${adults} passenger${adults > 1 ? 's' : ''} aged 16 or older not restrained: each passenger commits this offence.` });
+          if (kids > 0) r.info.push('Passengers under 16 commit no offence: the driver is responsible (r 232A(1), r 234(1)).');
+        }
+        if (a.driverBelt === 'exempt') r.info.push('Driver reversing (r 232(2)(a)) or exempt under r 235: no driver seatbelt offence.');
+        if (a.driverBelt === 'nobelt') r.info.push('r 232 applies only where the driver’s seating position is fitted, or required by a written law to be fitted, with a seatbelt (r 232(1)).');
+      }
+
+      if (has(a.topic, 'erd')) {
+        if (a.erdOk === 'no') { r.pol.push('erdNot'); r.info.push('The device rules in rr 15, 210B, 212(5), 223B, 228(2) and 229 apply to electric rideable devices as defined in r 3A.'); }
+        if (a.erdOk === 'yes') {
+          if ((a.erdWhere === 'cw70' || a.erdWhere === 'cw70p') && a.erdCross === 'no') r.off.push({ id: 'rtc210B', why: a.erdWhere === 'cw70p' ? 'Speed limit over 70 km/h.' : 'Speed limit over 50 km/h, up to 70 km/h.', mp: a.erdWhere === 'cw70p' ? 10 : 2 });
+          if (a.erdCross === 'yes') r.info.push('Crossing by the shortest safe route, or avoiding an obstruction: r 210B(1) does not apply (r 210B(3)–(4)).');
+          if (a.erdSpeed === 'yes') r.off.push(a.erdWhere === 'foot' ? { id: 'rtc15_3', why: 'Over 10 km/h on a footpath.' } : { id: 'rtc15_2', why: 'Over 25 km/h on a carriageway, bicycle path or shared path.' });
+          const iss = a.erdIssues || [];
+          if (iss.includes('u16')) r.off.push({ id: 'rtc228', why: 'Rider under 16, motor engaged.' });
+          if (iss.includes('helmet')) r.off.push({ id: 'rtc223B', why: 'No helmet.' });
+          if (iss.includes('pass')) r.off.push({ id: 'rtc212', why: 'Passenger or animal carried.' });
+          if (iss.includes('control')) r.off.push({ id: 'rtc229', why: 'Under the influence, reckless or careless.' });
+          if (r.off.some((o) => /^rtc(210B|15_|228|223B|212|229)/.test(o.id))) r.info.push('Offences committed on an electric rideable device are not demerit point offences (RT(AD)R r 65(4)).');
+        }
+      }
+
+      if (has(a.topic, 'tin') || r.off.length) r.pol.push('tin');
+      r.pol = [...new Set(r.pol)];
+      if (!r.off.length) r.none = 'No Road Traffic Code offence identified from these answers.';
+      return r;
+    }
+  };
+
+  window.WORKFLOWS = [licence, vehicle, drink, crash, code];
 })();

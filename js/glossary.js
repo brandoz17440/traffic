@@ -47,5 +47,16 @@ window.GLOSS = {
   suspects: { term: 'Reasonably suspects', ref: 'cia:4' },
   pu: { term: 'Penalty unit (PU)', ref: 'rtaa:7' },
   minFine: { term: 'Minimum fines', ref: 'rtaa:121' },
-  mandDisq: { term: 'Mandatory disqualification', ref: 'rta:106A', sub: '(1)' }
+  mandDisq: { term: 'Mandatory disqualification', ref: 'rta:106A', sub: '(1)' },
+  phoneTerms: { term: 'Use, held, audio call (mobile phone)', ref: 'rtc:265', sub: '(1)' },
+  restrictedArea: { term: 'Restricted area (on-demand bookings)', ref: 'rtc:265', sub: '(1A)' },
+  driversAid: { term: 'Driver’s aid and mounting', ref: 'rtc:264', sub: '(2)–(3)' },
+  unrestrained: { term: 'Unrestrained passenger', ref: 'rtc:235A', sub: '(1)' },
+  childRestraint: { term: 'Child restraint rules (under 16)', ref: 'rtc:234', sub: '(2)–(7)' },
+  seatbeltExempt: { term: 'Seatbelt exemptions and defences', ref: 'rtc:235' },
+  ptv: { term: 'Passenger transport vehicle', ref: 'rtc:3', def: 'passenger transport vehicle' },
+  erd: { term: 'Electric rideable device', ref: 'rtc:3A', sub: '(1)–(3)' },
+  motorisedScooter: { term: 'Motorised scooter', ref: 'rtc:3', def: 'motorised scooter' },
+  rtcPenalty: { term: 'Code penalties (court)', ref: 'rtc:9' },
+  dn: { term: 'Disqualification notice', ref: 'rta:71C', sub: '(1)–(3)' }
 };
